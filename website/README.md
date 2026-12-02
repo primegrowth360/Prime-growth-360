@@ -30,19 +30,25 @@ To publish it, use GitHub Pages, Netlify or Vercel and point them at the `websit
 * **Text:** `index.html`
 * **Colours and fonts:** the CSS variables at the top of `css/style.css`
 
-## Replacing the images (important)
-Everything in `assets/img/` is a **placeholder illustration** made by `tools/make-art.mjs` (`node tools/make-art.mjs` rebuilds them).
-When the architect's renders are ready, export them as WebP or JPG (about 2400 px wide, under 400 KB),
-put them in `assets/img/`, and change the matching `src` in `index.html`:
+## Images
+`assets/photos/` holds **free stock photos from Pexels** (free for commercial use under the Pexels licence, no attribution needed).
+They make the site look real for presentations, but they are **not the actual Samudra project**. Replace them with the
+architect's renders before launch, keeping the same file names (WebP, about 2000–2400 px wide):
 
-| Placeholder | Replace with |
-| --- | --- |
-| `tower-dusk.svg` | Hero exterior render at dusk (landscape) |
-| `tower-portrait.svg` | Exterior render in portrait (final arch reveal) |
-| `aerial-dark.svg` | Drone or aerial photo of Worli |
-| `interior-*.svg` | Living, kitchen, bedroom and bath interiors |
-| `amenity-*.svg` | Pool, lounge, spa, gym, cinema, kids, clubhouse |
-| `map-light.svg` | Location map (move the pins in `index.html`, `.map__pin` left/top %) |
+| File | Used for | Pexels photo ID |
+| --- | --- | --- |
+| `hero-tower.webp` | Hero and final arch reveal (tower exterior) | 381541 |
+| `clouds.webp` | Cloud fly-through at the top | 30741678 |
+| `sea-link.webp` | "Why Worli?" background | 9305001 |
+| `tower-portrait.webp` | "Fifty-four storeys" frame | 20587923 |
+| `living / kitchen / bedroom / bath.webp` | Arch cards and full-screen interiors | 31817163 · 20326399 · 31737843 · 31837901 |
+| `amenity-*.webp` | Amenities list (pool, lounge, spa, gym, cinema, kids, club) | 1268871 · 3204577 · 7031704 · 7031705 · 8583821 · 14286943 · 29649754 |
+| `spa-water.webp`, `gym-2.webp` | "A slower kind of everyday", "Room to move" | 6667430 · 30021732 |
+| `pool-sea.webp` | Full-screen pool | 30615187 |
+| `terrace.webp` | "Together" section | 2972860 |
+| `why-mumbai.webp` | Contact section background | 15869454 |
+
+`assets/img/map-light.svg` (location map) and the floor plans are drawn in code. `tools/make-art.mjs` regenerates the map and the older illustrated placeholders.
 
 ## Before going live
 * Put the real **MahaRERA number**, WhatsApp and phone in `js/data.js`.

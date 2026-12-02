@@ -274,7 +274,8 @@
     .to('.loader__mark', { opacity: 0, y: -20, duration: .6, ease: 'power2.in' }, '-=.2')
     .to('.loader', { clipPath: 'inset(0 0 100% 0)', duration: 1.1, ease: 'expo.inOut' })
     .add(function () { document.body.classList.remove('is-loading'); $('.loader').remove(); if (lenis) lenis.start(); })
-    .from(cloudEls, { scale: 1.3, opacity: 0, duration: 1.6, stagger: .03, ease: 'power3.out' }, '-=.8')
+    .from('.hero__clouds', { scale: 1.25, duration: 2.4, ease: 'expo.out' }, '-=.9')
+    .from(cloudEls, { scale: 1.3, opacity: 0, duration: 1.6, stagger: .03, ease: 'power3.out' }, '<')
     .to(heroWords, { yPercent: 0, duration: 1.4, stagger: .08, ease: 'expo.out' }, '-=1.3')
     .to(['.hero__title .eyebrow', '.hero__tag', '.scroll-cue'], { opacity: 1, y: 0, duration: 1, stagger: .1, ease: 'power3.out' }, '-=1');
 
@@ -286,6 +287,7 @@
   heroTl
     .fromTo('.hero__bg', { scale: 1.6, yPercent: -6 }, { scale: 1, yPercent: 0, ease: 'none', duration: 1 }, 0)
     .to('.scroll-cue', { opacity: 0, duration: .1 }, 0)
+    .fromTo('.hero__clouds', { scale: 1, opacity: 1 }, { scale: 2.4, opacity: 0, ease: 'power1.in', duration: .5 }, 0)
     .to('.hero__title', { color: '#f2ede4', duration: .25 }, .12);
   cloudEls.forEach(function (c) {
     heroTl.to(c, { xPercent: +c.dataset.dx, yPercent: +c.dataset.dy, scale: 1.8, opacity: 0, ease: 'power1.in', duration: .55 }, 0);
