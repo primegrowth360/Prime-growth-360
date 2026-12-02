@@ -420,3 +420,6 @@ em { font-style: italic; font-weight: 300; }
 .contact > *:not(.contact__bg) { position: relative; z-index: 1; }
 .slide img, .tower__frame img, .pool__frame img, .reveal-arch__mask img { filter: saturate(.92); }
 .hero__shade { background: radial-gradient(60% 45% at 50% 50%, rgba(10,11,10,.55), rgba(10,11,10,0) 70%), linear-gradient(180deg, rgba(18,20,17,.45), rgba(18,20,17,.1) 40%, rgba(18,20,17,.7)); }
+.hero__bg { object-position: 50% 14%; transform-origin: 62% 30%; }
+.tower__frame img { object-position: 50% 30%; }
+.reveal-arch__mask img { object-position: 50% 30%; }

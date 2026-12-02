@@ -37,10 +37,10 @@ architect's renders before launch, keeping the same file names (WebP, about 2000
 
 | File | Used for | Pexels photo ID |
 | --- | --- | --- |
-| `hero-tower.webp` | Hero and final arch reveal (tower exterior) | 381541 |
+| `hero-tower.webp` | Hero and final arch reveal (tower exterior, hotel sign on the crown retouched out) | 91629 |
 | `clouds.webp` | Cloud fly-through at the top | 30741678 |
 | `sea-link.webp` | "Why Worli?" background | 9305001 |
-| `tower-portrait.webp` | "Fifty-four storeys" frame | 20587923 |
+| `tower-residential.webp` | "Fifty-four storeys" frame | 20430716 |
 | `living / kitchen / bedroom / bath.webp` | Arch cards and full-screen interiors | 31817163 · 20326399 · 31737843 · 31837901 |
 | `amenity-*.webp` | Amenities list (pool, lounge, spa, gym, cinema, kids, club) | 1268871 · 3204577 · 7031704 · 7031705 · 8583821 · 14286943 · 29649754 |
 | `spa-water.webp`, `gym-2.webp` | "A slower kind of everyday", "Room to move" | 6667430 · 30021732 |
