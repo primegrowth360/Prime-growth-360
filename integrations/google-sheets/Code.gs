@@ -2,7 +2,7 @@
 // 1. Paste this into Extensions → Apps Script and Save.
 // 2. Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone.
 // 3. Copy the Web app URL into Prime Growth 360 → Settings → Google Sheets.
-var TOKEN = 'AEEEFEEE'; // keep this private
+var TOKEN = 'PASTE_YOUR_TOKEN_FROM_SETTINGS'; // copy it from Settings → Google Sheets; keep this private
 
 function doPost(e) {
   var body = JSON.parse(e.postData.contents);
