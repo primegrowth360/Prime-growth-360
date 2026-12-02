@@ -8,9 +8,9 @@ const fs = require('fs');
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
-  await page.goto('file://' + path.resolve(__dirname, 'scene.html'));
-  await page.evaluate(() => document.fonts.ready);
-  const times = only || Array.from({ length: Math.round(11.5 * fps) }, (_, i) => i / fps);
+  await page.goto('file://' + path.resolve(__dirname, process.env.SCENE||'scene.html'));
+  await page.evaluate(async () => { await document.fonts.load('900 80px MB'); await document.fonts.ready; });
+  const times = only || Array.from({ length: Math.round((+process.env.DUR||11.5) * fps) }, (_, i) => i / fps);
   for (let i = 0; i < times.length; i++) {
     await page.evaluate(t => renderFrame(t), times[i]);
     await page.screenshot({ path: path.join(out, String(i).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 92 });
