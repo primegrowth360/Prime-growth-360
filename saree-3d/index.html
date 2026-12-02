@@ -49,7 +49,15 @@ nav ul a:hover,nav ul a.on{background:var(--gold);color:#2a0a10}
 .hero .scene{position:absolute;inset:-40px;background:url(img/temple-kanjivaram.jpg) center 30%/cover;filter:blur(3px) brightness(.45) saturate(1.2);transform:translate(calc(var(--mx)*-14px),calc(var(--my)*-10px)) scale(1.08)}
 .hero::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(42,6,16,.95) 0,rgba(42,6,16,.6) 45%,rgba(42,6,16,.1) 75%),linear-gradient(0deg,rgba(42,6,16,.9),transparent 35%)}
 .hero .word{position:absolute;z-index:2;right:-2vw;top:16%;font:clamp(90px,19vw,300px)/1 Marcellus,serif;letter-spacing:.06em;color:rgba(217,164,65,.22);transform:translateX(calc(var(--mx)*8px));white-space:nowrap;pointer-events:none}
-.hero .model{position:absolute;z-index:3;right:max(4vw,16px);bottom:0;height:94%;width:auto;max-width:none;filter:drop-shadow(0 30px 40px rgba(0,0,0,.45));transform:translate(calc(var(--mx)*22px),calc(var(--sy)*60px))}
+.hero .model{position:absolute;z-index:3;right:max(4vw,16px);bottom:0;height:94%;aspect-ratio:630/1217;transform:translate(calc(var(--mx)*22px),calc(var(--sy)*60px))}
+.hero .model img{width:100%;height:100%;filter:drop-shadow(0 30px 40px rgba(0,0,0,.45))}
+.hs{position:absolute;left:var(--l);top:var(--t);width:30px;height:30px;margin:-15px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.95);box-shadow:0 0 0 6px rgba(255,255,255,.3)}
+.hs::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#c8102e}
+.hs span{position:absolute;left:38px;top:50%;transform:translateY(-50%);background:#fff;color:#2a0a10;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s}
+.hs:hover span,.hs:focus-visible span{opacity:1}
+.hs.l span{left:auto;right:38px}
+@media(prefers-reduced-motion:no-preference){.hs{animation:pulse 2.2s infinite}}
+@keyframes pulse{50%{box-shadow:0 0 0 12px rgba(255,255,255,0)}}
 .hero-copy{position:absolute;z-index:4;left:0;bottom:0;width:min(640px,100%);padding:0 max(5vw,16px) clamp(40px,9vh,96px)}
 .hero h1{font-size:clamp(44px,6.4vw,88px);font-weight:600}
 .hero h1 span{color:var(--gold)}
@@ -57,7 +65,7 @@ nav ul a:hover,nav ul a.on{background:var(--gold);color:#2a0a10}
 .hero .cta{display:flex;gap:12px;flex-wrap:wrap}
 .tag{position:absolute;z-index:4;right:max(4vw,16px);bottom:clamp(40px,9vh,96px);background:rgba(255,255,255,.94);color:#2a0a10;border-radius:16px;padding:12px 16px;font-size:14px;transform:translateX(-40%)}
 .tag b{display:block;font:600 16px Outfit,sans-serif}
-@media(max-width:760px){.hero-copy{top:calc(env(safe-area-inset-top,0px) + 86px);bottom:auto;padding-bottom:0}.hero h1{font-size:clamp(38px,10.5vw,52px)}.hero p{font-size:15px;margin:12px 0 18px}.hero .model{height:56%;right:50%;margin-right:-30%}.hero::before{background:linear-gradient(180deg,rgba(42,6,16,.95) 0,rgba(42,6,16,.75) 45%,rgba(42,6,16,.2) 70%)}.tag{display:none}.hero .word{top:auto;bottom:4%}}
+@media(max-width:760px){.hero-copy{top:calc(env(safe-area-inset-top,0px) + 86px);bottom:auto;padding-bottom:0}.hero h1{font-size:clamp(38px,10.5vw,52px)}.hero p{font-size:15px;margin:12px 0 18px}.hero .model{height:56%;right:auto;left:50%;transform:translate(-50%,calc(var(--sy)*40px))}.hs span{display:none}.hero::before{background:linear-gradient(180deg,rgba(42,6,16,.95) 0,rgba(42,6,16,.75) 45%,rgba(42,6,16,.2) 70%)}.tag{display:none}.hero .word{top:auto;bottom:4%}}
 /* marquee */
 .strip{background:var(--maroon);color:#f3d79b;overflow:hidden;white-space:nowrap;padding:14px 0;font:15px Marcellus,serif;letter-spacing:.18em}
 .strip div{display:inline-block;animation:mq 40s linear infinite}
@@ -106,7 +114,7 @@ nav ul a:hover,nav ul a.on{background:var(--gold);color:#2a0a10}
 /* feel the drape */
 .bento{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:30px;height:clamp(520px,52vw,680px)}
 .bento .col{display:grid;grid-template-rows:1fr 1fr;gap:16px}
-.tile{position:relative;overflow:hidden;border-radius:22px;background:var(--soft)}
+.tile{position:relative;overflow:hidden;border-radius:22px;background:var(--soft);cursor:pointer}
 .tile img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}
 .tile:hover img{transform:scale(1.06)}
 .tile.big img{animation:kb 18s ease-in-out infinite alternate}
@@ -165,7 +173,50 @@ footer a{text-decoration:none}
 .qty button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--bg)}
 .empty-cart{color:var(--mute);padding:30px 0}
 .toast{position:fixed;z-index:50;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translate(-50%,160%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;transition:transform .3s;white-space:nowrap}
+.toast:not(.show){visibility:hidden;transition:transform .3s,visibility 0s .3s}
 .toast.show{transform:translate(-50%,0)}
+/* trust bar */
+.trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;border-bottom:1px solid var(--line);padding-block:22px}
+.trust div{display:flex;gap:12px;align-items:center;font-size:14px;color:var(--mute)}
+.trust b{display:block;color:var(--ink);font-size:15px}
+.trust svg{flex:none;width:34px;height:34px;color:var(--red)}
+@media(max-width:860px){.trust{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* quick view */
+.qv{position:fixed;inset:0;z-index:45;display:grid;place-items:center;padding:16px;background:rgba(20,4,10,.6);backdrop-filter:blur(4px)}
+.qv[hidden]{display:none!important}
+.qv-box{position:relative;width:min(1000px,100%);max-height:calc(100svh - 32px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:26px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.qv-media{padding:16px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;background:var(--soft)}
+.thumbs{display:grid;gap:10px;align-content:start}
+.thumbs button{width:64px;height:80px;border-radius:12px;border:2px solid transparent;background:center/cover no-repeat var(--bg);padding:0}
+.thumbs button[aria-pressed=true]{border-color:var(--red)}
+.zoom{position:relative;aspect-ratio:4/5;border-radius:18px;background:center/cover no-repeat var(--bg);cursor:zoom-in;overflow:hidden}
+.zoom.cut{background-size:contain;background-position:center bottom}
+.zoom small{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.9);color:#2a0a10;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600}
+.qv-info{padding:28px 26px;display:flex;flex-direction:column;gap:14px}
+.qv-info h3{font-size:clamp(28px,3vw,38px);font-weight:600;padding-right:40px}
+.qv-info .pr{font:600 28px Outfit,sans-serif}
+.qv-info .pr small{font:400 13px Inter;color:var(--mute);margin-left:8px}
+.occ{display:flex;gap:8px;flex-wrap:wrap}
+.occ span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px}
+.opt{display:grid;gap:8px}
+.opt label{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;font-size:15px}
+.opt label:has(input:checked){border-color:var(--red);background:var(--soft)}
+.opt input{accent-color:#c8102e;width:18px;height:18px;margin:0 8px 0 0;vertical-align:-3px}
+.specs{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.specs li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.specs li span:first-child{color:var(--mute)}
+.qv-act{display:flex;gap:10px;flex-wrap:wrap}
+.qv-act .btn{flex:1 1 160px;justify-content:center}
+.heart{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:20px;color:var(--red)!important}
+.qv-close{position:absolute;right:14px;top:14px;z-index:2}
+@media(max-width:760px){.qv{padding:0;place-items:end stretch}.qv-box{grid-template-columns:1fr;border-radius:22px 22px 0 0;max-height:94svh}.qv-media{grid-template-columns:1fr}.thumbs{grid-template-columns:repeat(3,64px);order:2}.qv-info{padding:20px 18px calc(env(safe-area-inset-bottom,0px) + 20px)}}
+/* free stitching progress */
+.prog{font-size:14px;margin-bottom:12px}
+.prog div{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--red);border-radius:3px;transition:width .4s}
+/* mobile action bar */
+.mbar{display:none}
+@media(max-width:760px){.mbar{position:fixed;z-index:30;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(16px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line)}.mbar .btn{justify-content:center}body{padding-bottom:72px}.toast{bottom:calc(env(safe-area-inset-bottom,0px) + 86px)}}
 @media(prefers-reduced-motion:reduce){.strip div,.tile.big img,.reel.on img{animation:none}html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 
@@ -184,7 +235,7 @@ footer a{text-decoration:none}
 <header class="hero" id="home">
   <div class="scene"></div>
   <div class="word" aria-hidden="true">TAANA</div>
-  <img class="model" src="img/temple-kanjivaram-cut.webp" alt="Model in a copper Kanjivaram silk saree with a maroon blouse and jasmine in her hair">
+  <div class="model"><img src="img/temple-kanjivaram-cut.webp" alt="Model in a copper Kanjivaram silk saree with a maroon blouse and jasmine in her hair" fetchpriority="high"><button class="hs l" style="--l:47%;--t:21%" data-qv="temple-kanjivaram" aria-label="Temple jewellery styling"><span>Temple jewellery styling</span></button><button class="hs l" style="--l:80%;--t:40%" data-qv="temple-kanjivaram" aria-label="Copper zari pallu"><span>Copper zari pallu</span></button><button class="hs l" style="--l:36%;--t:74%" data-qv="temple-kanjivaram" aria-label="Maroon contrast border"><span>Maroon contrast border</span></button></div>
   <div class="hero-copy">
     <h1>Woven with heritage. <span>Draped for today.</span></h1>
     <p>Kanjivaram, Bandhej and festive silks, picked by hand from India's looms and shipped from our Surat store.</p>
@@ -194,6 +245,7 @@ footer a{text-decoration:none}
 </header>
 
 <div class="strip" aria-hidden="true"><div id="strip"></div></div>
+<div class="band" style="padding-block:0"><div class="wrap trust"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span><b>Silk Mark certified</b>Pure silk, tested zari</span></div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg><span><b>Free shipping</b>Delivered in 3 to 5 days</span></div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.3"/><path d="M4 4v4h4"/></svg><span><b>7 day returns</b>On unused sarees</span></div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span><b>COD and UPI</b>Pay the way you like</span></div></div></div>
 
 <section id="look" class="band">
   <div class="wrap">
@@ -201,7 +253,7 @@ footer a{text-decoration:none}
     <p class="lede">Five looks, styled head to toe. Tap a model or a saree to bring it to the front.</p>
     <div class="look">
       <div class="stage" id="stage"></div>
-      <div><div class="list" id="list"></div><div class="buy"><button class="btn b-red" id="lookAdd">Add to bag</button><a class="btn" style="border:1px solid var(--line)" id="lookWa" target="_blank" rel="noopener" href="#">Ask on WhatsApp</a></div></div>
+      <div><div class="list" id="list"></div><div class="buy"><button class="btn b-red" id="lookAdd">Add to bag</button><button class="btn" style="border:1px solid var(--line)" id="lookView">View details</button><a class="btn" style="border:1px solid var(--line)" id="lookWa" target="_blank" rel="noopener" href="#">Ask on WhatsApp</a></div></div>
     </div>
   </div>
 </section>
@@ -231,13 +283,13 @@ footer a{text-decoration:none}
     <div class="head"><div><h2>Feel the <em>drape</em></h2><p class="lede">How each silk falls, folds and catches the light, shot in daylight with no filters on the fabric.</p></div></div>
     <div class="bento">
       <div class="col">
-        <figure class="tile"><img src="img/rust-kanchi.jpg" alt="Rust Kanchi cotton saree with a green zari border" loading="lazy"><figcaption>Kesar Kanchi</figcaption></figure>
-        <figure class="tile"><img src="img/maroon-bandhani.jpg" alt="Maroon Bandhej silk saree with a gold border" loading="lazy"><figcaption>Lal Bandhej</figcaption></figure>
+        <figure class="tile" data-qv="rust-kanchi" tabindex="0" role="button"><img src="img/rust-kanchi.jpg" alt="Rust Kanchi cotton saree with a green zari border" loading="lazy"><figcaption>Kesar Kanchi</figcaption></figure>
+        <figure class="tile" data-qv="maroon-bandhani" tabindex="0" role="button"><img src="img/maroon-bandhani.jpg" alt="Maroon Bandhej silk saree with a gold border" loading="lazy"><figcaption>Lal Bandhej</figcaption></figure>
       </div>
-      <figure class="tile big"><img src="img/haldi-sequin.jpg" alt="Model walking down stone steps in a mustard sequin saree" loading="lazy"><figcaption>Shop Haldi Sitara · ₹9,600</figcaption></figure>
+      <figure class="tile big" data-qv="haldi-sequin" tabindex="0" role="button"><img src="img/haldi-sequin.jpg" alt="Model walking down stone steps in a mustard sequin saree" loading="lazy"><figcaption>Shop Haldi Sitara · ₹9,600</figcaption></figure>
       <div class="col">
-        <figure class="tile"><img src="img/neel-print.jpg" alt="Blue, white and gold abstract print saree" loading="lazy"><figcaption>Neel Abstract</figcaption></figure>
-        <figure class="tile"><img src="img/temple-kanjivaram.jpg" alt="Copper Kanjivaram silk saree beside a carved temple pillar" loading="lazy"><figcaption>Tamra Kanjivaram</figcaption></figure>
+        <figure class="tile" data-qv="neel-print" tabindex="0" role="button"><img src="img/neel-print.jpg" alt="Blue, white and gold abstract print saree" loading="lazy"><figcaption>Neel Abstract</figcaption></figure>
+        <figure class="tile" data-qv="temple-kanjivaram" tabindex="0" role="button"><img src="img/temple-kanjivaram.jpg" alt="Copper Kanjivaram silk saree beside a carved temple pillar" loading="lazy"><figcaption>Tamra Kanjivaram</figcaption></figure>
       </div>
     </div>
   </div>
@@ -279,9 +331,27 @@ footer a{text-decoration:none}
 <aside class="drawer" id="drawer" aria-label="Your bag">
   <header><h3>Your bag</h3><button class="arrow" id="closeBag" aria-label="Close bag">×</button></header>
   <div class="items" id="items"></div>
-  <div class="panel" style="padding:14px"><div class="tot"><span>Total</span><b id="cartTot">₹0</b></div><a class="btn b-red" id="waOrder" style="width:100%;justify-content:center" target="_blank" rel="noopener" href="#">Order on WhatsApp</a><p class="note" style="color:var(--mute);opacity:1;margin:10px 0 0">Opens WhatsApp with your list for +91 98000 00000.</p></div>
+  <div class="panel" style="padding:14px"><div class="prog" id="prog"></div><div class="tot"><span>Total</span><b id="cartTot">₹0</b></div><a class="btn b-red" id="waOrder" style="width:100%;justify-content:center" target="_blank" rel="noopener" href="#">Order on WhatsApp</a><p class="note" style="color:var(--mute);opacity:1;margin:10px 0 0">Opens WhatsApp with your list for +91 98000 00000.</p></div>
 </aside>
 <div class="toast" id="toast" role="status"></div>
+<div class="qv" id="qv" hidden role="dialog" aria-modal="true" aria-labelledby="qvName">
+  <div class="qv-box">
+    <button class="arrow qv-close" id="qvClose" aria-label="Close">×</button>
+    <div class="qv-media"><div class="thumbs" id="qvThumbs"></div><div class="zoom" id="qvZoom"><small id="qvHint">Hover to zoom</small></div></div>
+    <div class="qv-info">
+      <h3 id="qvName"></h3>
+      <div class="pr"><span id="qvPrice"></span><small>Inclusive of GST</small></div>
+      <div class="occ" id="qvOcc"></div>
+      <div class="opt" id="qvOpt">
+        <label><span><input type="radio" name="blouse" value="0" checked>Unstitched blouse piece</span><span>Included</span></label>
+        <label><span><input type="radio" name="blouse" value="1200">Stitched to your size</span><span>+₹1,200</span></label>
+      </div>
+      <ul class="specs" id="qvSpecs"></ul>
+      <div class="qv-act"><button class="btn b-red" id="qvAdd">Add to bag</button><a class="btn" style="border:1px solid var(--line)" id="qvWa" target="_blank" rel="noopener" href="#">Video call on WhatsApp</a><button class="heart" id="qvHeart" aria-label="Save to wishlist" aria-pressed="false">♡</button></div>
+    </div>
+  </div>
+</div>
+<div class="mbar"><a class="btn" style="border:1px solid var(--line)" href="https://wa.me/919800000000" target="_blank" rel="noopener">WhatsApp us</a><button class="btn b-red" id="mBag">Bag · <span id="mBagN">0</span></button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -308,16 +378,17 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let tt;
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),2200);}
 function add(item){const f=cart.find(c=>c.key===item.key);f?f.q++:cart.push({...item,q:1});save();renderCart();toast(item.name+' added to bag');}
-const addSaree=p=>add({key:p.id,name:p.name,kind:p.fabric,price:p.price,img:p.id});
+const addSaree=(p,st)=>add({key:p.id+(st?'-st':''),name:p.name,kind:p.fabric+(st?', stitched blouse':''),price:p.price+(st||0),img:p.id});
 function renderCart(){
   const n=cart.reduce((a,c)=>a+c.q,0),tot=cart.reduce((a,c)=>a+c.q*c.price,0);
-  $('#bagN').textContent=n;$('#cartTot').textContent=inr(tot);
+  $('#bagN').textContent=n;$('#mBagN').textContent=n;$('#cartTot').textContent=inr(tot);
+  const GOAL=15000,left=GOAL-tot;$('#prog').innerHTML=(left>0?`Add <b>${inr(left)}</b> more for free blouse stitching`:'<b>Free blouse stitching</b> unlocked on this order')+`<div><i style="width:${Math.min(100,tot/GOAL*100)}%"></i></div>`;
   $('#items').innerHTML=cart.length?cart.map((c,i)=>`<div class="it"><img src="${photo(c.img)}" alt=""><div><b>${esc(c.name)}</b><br><small>${esc(c.kind)} · ${inr(c.price)}</small></div><div class="qty"><button data-q="${i}" data-d="-1" aria-label="One less">−</button>${c.q}<button data-q="${i}" data-d="1" aria-label="One more">+</button></div></div>`).join(''):'<p class="empty-cart">Your bag is empty. Try a look or pick a silk.</p>';
   const msg='Hello Taana Silks, I would like to order:\n'+cart.map(c=>`${c.q} x ${c.name} ${inr(c.price*c.q)}`).join('\n')+`\nTotal ${inr(tot)}`;
   $('#waOrder').href='https://wa.me/919800000000?text='+encodeURIComponent(msg);
 }
 $('#items').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const c=cart[+b.dataset.q];c.q+=+b.dataset.d;if(c.q<1)cart.splice(+b.dataset.q,1);save();renderCart();});
-$('#bagBtn').onclick=()=>$('#drawer').classList.add('open');
+$('#bagBtn').onclick=$('#mBag').onclick=()=>$('#drawer').classList.add('open');
 $('#closeBag').onclick=()=>$('#drawer').classList.remove('open');
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#drawer').classList.remove('open');});
 renderCart();
@@ -344,13 +415,14 @@ function look(i){
 $('#stage').addEventListener('click',e=>{const im=e.target.closest('img');if(im)look(+im.dataset.i);});
 $('#list').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)look(+r.dataset.i);});
 $('#lookAdd').onclick=()=>addSaree(P[sel]);
+$('#lookView').onclick=()=>openQV(P[sel].id);
 addEventListener('resize',()=>look(sel));
 look(0);
 
 /* pick a silk */
 const cards=$('#cards');
-cards.innerHTML=P.map(p=>`<button class="card" data-id="${p.id}" style="background:${p.card}"><h3>${p.short}</h3><img src="${cut(p.id)}" alt="${esc(p.name)}" loading="lazy"><span>${p.town} · ${inr(p.price)}</span><i aria-hidden="true">+</i></button>`).join('');
-cards.addEventListener('click',e=>{const c=e.target.closest('.card');if(c)addSaree(byId[c.dataset.id]);});
+cards.innerHTML=P.map(p=>`<button class="card" data-id="${p.id}" style="background:${p.card}"><h3>${p.short}</h3><img src="${cut(p.id)}" alt="${esc(p.name)}" loading="lazy"><span>${p.town} · ${inr(p.price)}</span><i aria-hidden="true">↗</i></button>`).join('');
+cards.addEventListener('click',e=>{const c=e.target.closest('.card');if(c)openQV(c.dataset.id);});
 const tilt=()=>{const r=cards.getBoundingClientRect(),cx=r.left+r.width/2;for(const el of cards.children){const b=el.getBoundingClientRect(),d=Math.max(-1,Math.min(1,(b.left+b.width/2-cx)/(r.width/2)));el.style.setProperty('--ry',(-d*26).toFixed(1)+'deg');el.style.setProperty('--tz',(-Math.abs(d)*50).toFixed(0)+'px');}};
 cards.addEventListener('scroll',()=>requestAnimationFrame(tilt),{passive:true});addEventListener('resize',tilt);tilt();
 const step=dir=>cards.scrollBy({left:dir*(cards.firstElementChild.getBoundingClientRect().width+20),behavior:RM?'auto':'smooth'});
@@ -370,7 +442,7 @@ function showFlow(i){
     if(d===0){const u=r.querySelector('u');u.style.animation='none';void u.offsetWidth;u.style.animation='';}});
   clearTimeout(ft);if(!RM)ft=setTimeout(()=>showFlow(fi+1),4000);
 }
-flow.addEventListener('click',e=>{const r=e.target.closest('.reel');if(r){const i=+r.dataset.i;i===fi?addSaree(P[i]):showFlow(i);}});
+flow.addEventListener('click',e=>{const r=e.target.closest('.reel');if(r){const i=+r.dataset.i;i===fi?openQV(P[i].id):showFlow(i);}});
 $('#fPrev').onclick=()=>showFlow(fi-1);$('#fNext').onclick=()=>showFlow(fi+1);
 addEventListener('resize',()=>showFlow(fi));
 showFlow(2);
@@ -388,6 +460,38 @@ function renderTrio(){
 $('#sws').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;const id=b.dataset.id,i=trio.indexOf(id);if(i>=0)trio.splice(i,1);else{if(trio.length>=3)trio.shift();trio.push(id);}renderTrio();});
 $('#trioAdd').onclick=()=>{if(trio.length)add({key:'trio-'+trio.join('-'),name:trio.map(id=>byId[id].name.split(' ')[0]).join(' + ')+' trio',kind:trio.length===3?'Festive trio, 10% off':'Saree set',price:trioPrice(),img:trio[0]});};
 renderTrio();
+
+/* quick view */
+const OCC={'temple-kanjivaram':['Wedding','Reception','Festive'],'maroon-bandhani':['Navratri','Karva Chauth','Sangeet'],'haldi-sequin':['Haldi','Festive','Day events'],'rust-kanchi':['Pooja','Office','Daily wear'],'neel-print':['Party','Office','Travel']};
+const CARE={'rust-kanchi':'Gentle hand wash','neel-print':'Gentle hand wash'};
+let wish=[];try{wish=JSON.parse(localStorage.getItem('taana-wish')||'[]')}catch(e){}
+let qvId=null,lastFocus=null;
+const qv=$('#qv'),zoom=$('#qvZoom');
+function qvView(k){const v=[[photo(qvId),'Photo'],[cut(qvId),'Full drape'],[fab(qvId),'Fabric close-up']][k];zoom.style.backgroundImage=`url(${v[0]})`;zoom.classList.toggle('cut',k===1);zoom.style.backgroundSize='';zoom.style.backgroundPosition='';$('#qvHint').textContent=v[1]+(k===1?'':' · hover to zoom');document.querySelectorAll('#qvThumbs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));}
+function qvPrice(){const st=+qv.querySelector('input[name=blouse]:checked').value;$('#qvPrice').textContent=inr(byId[qvId].price+st);return st;}
+function openQV(id){
+  const p=byId[id];qvId=id;lastFocus=document.activeElement;
+  $('#qvName').textContent=p.name;
+  $('#qvThumbs').innerHTML=[photo(id),cut(id),fab(id)].map((u,i)=>`<button style="background-image:url(${u})${i===1?';background-size:contain':''}" aria-label="${['Photo','Full drape','Fabric close-up'][i]}"></button>`).join('');
+  $('#qvOcc').innerHTML=OCC[id].map(o=>`<span>${o}</span>`).join('');
+  $('#qvSpecs').innerHTML=[['Fabric',p.fabric],['Woven in',p.town],['Length','5.5 m saree + 0.8 m blouse'],['Care',CARE[id]||'Dry clean only'],['Delivery','3 to 5 days, free fall and pico']].map(([a,b])=>`<li><span>${a}</span><span>${b}</span></li>`).join('');
+  qv.querySelector('input[value="0"]').checked=true;qvPrice();
+  $('#qvWa').href='https://wa.me/919800000000?text='+encodeURIComponent(`Hello Taana Silks, can I see the ${p.name} (${inr(p.price)}) on a video call?`);
+  const h=wish.includes(id);$('#qvHeart').textContent=h?'♥':'♡';$('#qvHeart').setAttribute('aria-pressed',h);
+  qv.hidden=false;document.body.style.overflow='hidden';qvView(0);$('#qvClose').focus();
+}
+function closeQV(){qv.hidden=true;document.body.style.overflow='';if(lastFocus)lastFocus.focus();}
+$('#qvThumbs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)qvView([...b.parentNode.children].indexOf(b));});
+$('#qvOpt').addEventListener('change',qvPrice);
+$('#qvClose').onclick=closeQV;
+qv.addEventListener('click',e=>{if(e.target===qv)closeQV();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!qv.hidden)closeQV();});
+zoom.addEventListener('pointermove',e=>{if(zoom.classList.contains('cut')||e.pointerType!=='mouse')return;const r=zoom.getBoundingClientRect();zoom.style.backgroundSize='230%';zoom.style.backgroundPosition=`${(e.clientX-r.left)/r.width*100}% ${(e.clientY-r.top)/r.height*100}%`;});
+zoom.addEventListener('pointerleave',()=>{if(!zoom.classList.contains('cut')){zoom.style.backgroundSize='';zoom.style.backgroundPosition='';}});
+$('#qvAdd').onclick=()=>{addSaree(byId[qvId],qvPrice());closeQV();};
+$('#qvHeart').onclick=()=>{const i=wish.indexOf(qvId);i>=0?wish.splice(i,1):wish.push(qvId);try{localStorage.setItem('taana-wish',JSON.stringify(wish))}catch(e){}const h=i<0;$('#qvHeart').textContent=h?'♥':'♡';$('#qvHeart').setAttribute('aria-pressed',h);toast(h?'Saved to wishlist':'Removed from wishlist');};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-qv]');if(t)openQV(t.dataset.qv);});
+document.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('figure[data-qv]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openQV(t.dataset.qv);}});
 
 /* nav highlight */
 const links=[...document.querySelectorAll('nav ul a')];
