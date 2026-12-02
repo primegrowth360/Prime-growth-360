@@ -1,0 +1,503 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Taana Silks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Outfit:wght@400;500;600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a premium silk saree boutique, rich and festive but uncluttered
+   IDEA the page behaves like the boutique itself: a silk unfurling at the door, a rail of hanging sarees, a weaver's loom
+   PICTURE full-screen WebGL Kanjivaram silk waving with zari sheen; a 3D hanger rail; three silk ribbons braiding
+   COLOUR white ground, kumkum red #c8102e leads, temple maroon #5b0e22 supports, zari gold #d9a441 accents
+   TYPE Outfit for display, Inter for text, Marcellus for the wordmark
+   LAYOUT laptop: full-bleed silk with the title in its lower-left corner; phone: the same, title stacked, nav collapses to logo + bag */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140a0d);--ink:light-dark(#1d1013,#f6ece4);--mute:light-dark(#6b5a5e,#bfaeb1);--line:light-dark(#eadfe0,#3a2328);--soft:light-dark(#fbf5f2,#1e1115);--red:light-dark(#c8102e,#ff4d6a);--maroon:#5b0e22;--gold:#d9a441}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;line-height:1.05;letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(34px,5vw,56px);font-weight:600}
+h2 em{font-style:normal;color:var(--red)}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(48px,7vw,96px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.lede{color:var(--mute);max-width:56ch;margin:14px 0 0}
+.head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:13px 22px;font-weight:600;font-size:15px;text-decoration:none;min-height:46px;transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn:focus-visible,.chip:focus-visible,.sw:focus-visible,.arrow:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.b-red{background:var(--red);color:#fff}
+.b-gold{background:var(--gold);color:#2a0a10}
+.b-ghost{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.5)}
+.b-line{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.arrow{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px}
+/* nav */
+nav{position:fixed;z-index:20;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 14px);width:min(1100px,calc(100% - 32px));display:flex;align-items:center;gap:14px;padding:8px 8px 8px 20px;border-radius:999px;background:rgba(91,14,34,.92);backdrop-filter:blur(10px);color:#fff;box-shadow:0 8px 30px rgba(40,0,10,.25)}
+.logo{font:22px Marcellus,serif;letter-spacing:.12em;text-decoration:none;white-space:nowrap}
+.logo small{display:block;font:10px Inter,sans-serif;letter-spacing:.2em;opacity:.75;margin-top:-3px}
+nav ul{display:flex;gap:4px;list-style:none;margin:0 auto;padding:0}
+nav ul a{display:block;padding:8px 14px;border-radius:999px;text-decoration:none;font-size:14px;opacity:.9}
+nav ul a:hover,nav ul a.on{background:var(--gold);color:#2a0a10;opacity:1}
+.bag{margin-left:auto;background:#fff;color:var(--maroon);border:0;border-radius:999px;padding:10px 16px;font-weight:600;font-size:14px;white-space:nowrap}
+.bag b{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:var(--red);color:#fff;font-size:12px;margin-left:6px}
+@media(max-width:820px){nav ul{display:none}}
+/* hero */
+.hero{position:relative;height:100svh;min-height:580px;background:#5b0712;overflow:hidden;color:#fff}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero .fallback{position:absolute;inset:0;background-size:cover;background-position:center}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(30,0,6,.4) 0,transparent 28%,transparent 40%,rgba(30,0,6,.9) 100%),linear-gradient(90deg,rgba(30,0,6,.55),transparent 65%);pointer-events:none}
+.hero h1,.hero p{text-shadow:0 2px 18px rgba(20,0,4,.6)}
+.hero-copy{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:0 max(5vw,16px) clamp(36px,7vh,80px)}
+.hero h1{font-size:clamp(42px,7.2vw,96px);font-weight:600;max-width:13ch}
+.hero p{max-width:46ch;font-size:17px;opacity:.92;margin:18px 0 26px}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.scrollcue{position:absolute;z-index:2;right:max(5vw,16px);bottom:clamp(36px,7vh,80px);font-size:13px;opacity:.8;writing-mode:vertical-rl}
+@media(max-width:600px){.scrollcue{display:none}}
+/* marquee */
+.strip{background:var(--maroon);color:#f3d79b;overflow:hidden;white-space:nowrap;padding:14px 0;font:15px Marcellus,serif;letter-spacing:.18em}
+.strip div{display:inline-block;animation:mq 40s linear infinite}
+@keyframes mq{to{transform:translateX(-50%)}}
+/* pick a silk cards */
+.scroller{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;perspective:1100px;padding:34px max(5vw,16px) 44px;scrollbar-width:none}
+.scroller::-webkit-scrollbar{display:none}
+.scroller:focus-visible{outline:2px solid var(--gold)}
+.card{position:relative;flex:0 0 clamp(210px,23vw,270px);aspect-ratio:3/4.3;scroll-snap-align:center;border-radius:24px;overflow:hidden;color:#fff;transform:rotateY(var(--ry,0deg)) translateZ(var(--tz,0px));transition:transform .25s ease-out;box-shadow:0 18px 40px -18px rgba(60,0,15,.5);border:0;padding:0;text-align:left}
+.card .fab{position:absolute;inset:32% 10% -6% 10%;border-radius:14px 14px 0 0;background-size:cover;transform:perspective(500px) rotateX(8deg);box-shadow:0 -6px 24px rgba(0,0,0,.3)}
+.card h3{position:absolute;left:18px;right:18px;top:18px;font-size:clamp(26px,2.6vw,34px);font-weight:800;text-transform:uppercase;line-height:.95;letter-spacing:-.01em}
+.card span{position:absolute;left:14px;bottom:14px;background:rgba(0,0,0,.55);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.nav2{display:flex;gap:10px}
+/* rail */
+.rail-stage{position:relative;height:clamp(420px,52vw,560px);border-radius:28px;background:radial-gradient(ellipse at 50% 30%,var(--bg),var(--soft));border:1px solid var(--line);overflow:hidden;margin-top:26px}
+.rail-stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:9px 16px;font-size:14px;min-height:42px}
+.chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.pick{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--soft);border:1px solid var(--line);border-radius:18px;padding:12px 12px 12px 18px;margin-top:14px;max-width:620px}
+.pick .t{flex:1 1 200px}
+.pick b{display:block;font-family:Outfit,sans-serif;font-size:20px;font-weight:600}
+.pick small{color:var(--mute)}
+.pick .pr{font:600 20px Outfit,sans-serif;white-space:nowrap}
+.rail-arrows{position:absolute;right:16px;top:16px;display:flex;gap:8px}
+.hint{position:absolute;left:18px;top:16px;font-size:13px;color:var(--mute)}
+/* weave */
+.weave{background:var(--soft)}
+.weave-stage{position:relative;height:clamp(300px,36vw,420px);margin-top:10px}
+.weave-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.loom{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:10px}
+.sws{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.sw{width:52px;height:52px;border-radius:50%;border:3px solid var(--bg);background-size:cover;box-shadow:0 0 0 1px var(--line);position:relative}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--red)}
+.sw i{position:absolute;right:-4px;top:-4px;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;font:600 11px/20px Inter;font-style:normal;text-align:center}
+.slots{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:18px}
+.slots ol{margin:0 0 14px;padding:0;list-style:none}
+.slots li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.slots li.empty{color:var(--mute)}
+.slots .tot{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.slots .tot b{font:600 30px Outfit,sans-serif}
+@media(max-width:760px){.loom{grid-template-columns:1fr}}
+/* bridal */
+.arches{align-items:end;padding-top:50px}
+.arch{flex:0 0 clamp(190px,20vw,240px);aspect-ratio:3/4.6;scroll-snap-align:center;border-radius:999px 999px 22px 22px;overflow:hidden;position:relative;background-size:cover;color:#fff;transform:translateY(var(--ty,0px)) scale(var(--sc,1));transition:transform .25s ease-out;border:0;padding:0;text-align:left}
+.arch::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(25,0,6,.85))}
+.arch div{position:absolute;z-index:1;left:18px;right:18px;bottom:18px}
+.arch b{display:block;font:600 20px Outfit,sans-serif;line-height:1.1}
+.arch small{opacity:.9}
+/* craft */
+.craft{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:34px}
+.craft div{border-top:2px solid var(--red);padding-top:16px}
+.craft b{display:block;font:600 22px Outfit,sans-serif;margin-bottom:6px}
+.craft p{margin:0;color:var(--mute)}
+@media(max-width:700px){.craft{grid-template-columns:1fr}}
+/* footer */
+footer{background:var(--maroon);color:#f6e7e0}
+.fwrap{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:30px}
+footer h2{color:#fff;font-size:clamp(34px,4.6vw,58px)}
+footer h2 em{color:var(--gold)}
+footer h4{margin:0 0 10px;font:600 15px Outfit,sans-serif;color:var(--gold)}
+footer ul{list-style:none;margin:0;padding:0;line-height:2}
+footer a{text-decoration:none;opacity:.9}
+.mark{font:clamp(48px,10vw,140px) Marcellus,serif;letter-spacing:.1em;color:rgba(255,255,255,.1);margin-top:30px;line-height:1;white-space:nowrap;overflow:hidden}
+.note{font-size:13px;opacity:.75;margin-top:16px}
+@media(max-width:800px){.fwrap{grid-template-columns:1fr 1fr}.fwrap>div:first-child{grid-column:1/-1}}
+/* drawer + toast */
+.drawer{position:fixed;z-index:40;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--bg);color:var(--ink);box-shadow:-20px 0 60px rgba(0,0,0,.25);transform:translateX(105%);transition:transform .3s;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 20px) max(20px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 20px) 20px}
+.drawer.open{transform:none}
+.drawer header{display:flex;justify-content:space-between;align-items:center}
+.drawer h3{font-size:26px;font-weight:600}
+.items{flex:1;overflow:auto;margin:16px 0}
+.it{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.it i{width:54px;height:54px;border-radius:12px;background-size:cover}
+.it small{color:var(--mute)}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.empty-cart{color:var(--mute);padding:30px 0}
+.toast{position:fixed;z-index:50;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;transition:transform .3s;white-space:nowrap}
+.toast.show{transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){.strip div{animation:none}html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+
+<nav aria-label="Main">
+  <a class="logo" href="#home">TAANA<small>SILKS</small></a>
+  <ul>
+    <li><a href="#silks">Pick a silk</a></li>
+    <li><a href="#rail">The rail</a></li>
+    <li><a href="#weave">Weave a trio</a></li>
+    <li><a href="#bridal">Bridal</a></li>
+    <li><a href="#visit">Visit</a></li>
+  </ul>
+  <button class="bag" id="bagBtn" aria-label="Open bag">Bag<b id="bagN">0</b></button>
+</nav>
+
+<header class="hero" id="home">
+  <div class="fallback" id="heroFallback"></div>
+  <canvas id="heroGL" aria-label="A red Kanjivaram silk with gold zari paisleys, rippling in the breeze"></canvas>
+  <div class="hero-copy">
+    <h1>Woven with heritage. Draped for today.</h1>
+    <p>Pure silk sarees from the looms of Kanchipuram, Varanasi and Paithan. Turn every drape in 3D before it reaches your door.</p>
+    <div class="cta"><a class="btn b-gold" href="#rail">Shop the rail</a><a class="btn b-ghost" href="#weave">Weave a trio</a></div>
+  </div>
+  <div class="scrollcue">Scroll to unfold</div>
+</header>
+
+<div class="strip" aria-hidden="true"><div id="strip"></div></div>
+
+<section id="silks" class="band" style="padding-bottom:0">
+  <div class="wrap head">
+    <div><h2>Pick a <em>silk</em></h2><p class="lede">Ten weaves, each from its own town. Tap a card to add it to your bag.</p></div>
+    <div class="nav2"><button class="arrow" data-scroll="cards" data-dir="-1" aria-label="Previous silks">‹</button><button class="arrow" data-scroll="cards" data-dir="1" aria-label="Next silks">›</button></div>
+  </div>
+</section>
+<div class="scroller" id="cards" tabindex="0" aria-label="Silk collection"></div>
+
+<section id="rail" class="band" style="padding-top:20px">
+  <div class="wrap">
+    <h2>Every silk, on the <em>rail</em></h2>
+    <p class="lede">Drag the rail, hover to lift a piece, tap to look closer. Sarees, half sarees and blouses hang together like they do in our store.</p>
+    <div class="chips" id="chips">
+      <button class="chip" data-f="all" aria-pressed="true">All pieces</button>
+      <button class="chip" data-f="saree" aria-pressed="false">Silk sarees</button>
+      <button class="chip" data-f="half" aria-pressed="false">Half sarees</button>
+      <button class="chip" data-f="blouse" aria-pressed="false">Blouses</button>
+    </div>
+    <div class="rail-stage" id="railStage">
+      <canvas id="railGL" aria-label="3D clothes rail with hanging sarees"></canvas>
+      <div class="hint">Drag to browse</div>
+      <div class="rail-arrows"><button class="arrow" id="railPrev" aria-label="Move rail left">‹</button><button class="arrow" id="railNext" aria-label="Move rail right">›</button></div>
+    </div>
+    <div class="pick" id="pick" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="weave" class="band weave">
+  <div class="wrap">
+    <div class="head"><div><h2>Three silks, <em>one weave</em></h2><p class="lede">Choose three silks and watch them braid together. Buy the trio for a festive season and save 10%.</p></div></div>
+    <div class="weave-stage"><canvas id="weaveGL" aria-label="Three silk ribbons braiding"></canvas></div>
+    <div class="loom">
+      <div><b>Choose a silk to weave it in</b><div class="sws" id="sws"></div></div>
+      <div class="slots"><ol id="slots"></ol><div class="tot"><span>Trio price</span><b id="trioTot">₹0</b></div><button class="btn b-red" id="trioAdd" style="width:100%;justify-content:center">Add the trio to bag</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="bridal" class="band" style="padding-bottom:0">
+  <div class="wrap head">
+    <div><h2>The Bridal <em>Collection</em></h2><p class="lede">Heavy zari, temple borders and pallus worth a second look. Made to order in 21 days.</p></div>
+    <div class="nav2"><button class="arrow" data-scroll="arches" data-dir="-1" aria-label="Previous bridal sarees">‹</button><button class="arrow" data-scroll="arches" data-dir="1" aria-label="Next bridal sarees">›</button></div>
+  </div>
+</section>
+<div class="scroller arches" id="arches" tabindex="0" aria-label="Bridal collection"></div>
+
+<section class="band">
+  <div class="wrap">
+    <h2>From the loom to <em>you</em></h2>
+    <div class="craft">
+      <div><b>Handwoven at source</b><p>Every saree comes straight from weaving families in Kanchipuram, Varanasi and Paithan, with the weaver's town on the tag.</p></div>
+      <div><b>Silk Mark certified</b><p>Pure mulberry silk with a Silk Mark label, and real zari tested before it ships.</p></div>
+      <div><b>Fall, pico and blouse</b><p>Free fall and pico on every saree. Blouse stitching to your measurements in 7 days.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer id="visit" class="band">
+  <div class="wrap">
+    <div class="fwrap">
+      <div><h2>Woven with heritage. <em>Draped for today.</em></h2><p style="margin-top:18px;max-width:40ch;opacity:.85">Visit the store, or order on WhatsApp and we will video-call you to show the silk in daylight.</p><a class="btn b-gold" style="margin-top:8px" href="https://wa.me/919800000000" target="_blank" rel="noopener">WhatsApp +91 98000 00000</a></div>
+      <div><h4>Shop</h4><ul><li><a href="#silks">All silks</a></li><li><a href="#rail">Half sarees</a></li><li><a href="#rail">Blouses</a></li><li><a href="#bridal">Bridal</a></li></ul></div>
+      <div><h4>Help</h4><ul><li>Shipping in 3 to 5 days</li><li>Easy 7 day returns</li><li>Saree care guide</li><li>COD and UPI</li></ul></div>
+      <div><h4>Visit</h4><ul><li>12 Silk Bazaar Road</li><li>Surat, Gujarat 395003</li><li>10 am to 9 pm, all days</li><li>hello@taanasilks.example</li></ul></div>
+    </div>
+    <div class="mark">TAANA</div>
+    <p class="note">Demo store: products, prices, address and phone number are sample content.</p>
+  </div>
+</footer>
+
+<aside class="drawer" id="drawer" aria-label="Your bag">
+  <header><h3>Your bag</h3><button class="arrow" id="closeBag" aria-label="Close bag">×</button></header>
+  <div class="items" id="items"></div>
+  <div class="slots" style="padding:14px"><div class="tot"><span>Total</span><b id="cartTot">₹0</b></div><a class="btn b-red" id="waOrder" style="width:100%;justify-content:center" target="_blank" rel="noopener" href="#">Order on WhatsApp</a><p class="note" style="color:var(--mute);opacity:1;margin:10px 0 0">Opens WhatsApp with your list for +91 98000 00000.</p></div>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const inr=n=>'₹'+n.toLocaleString('en-IN');
+const SILKS=[
+ {id:'kumkum',name:'Kumkum Kanjivaram',town:'Kanchipuram',base:'#b80f2a',base2:'#8e0a20',border:'#3d0a12',zari:'#e5b24b',motif:'butta',price:18400},
+ {id:'neel',name:'Neel Banarasi',town:'Varanasi',base:'#1d40ad',base2:'#142f80',border:'#c8102e',zari:'#e8bb52',motif:'paisley',price:22100},
+ {id:'mor',name:'Mor Paithani',town:'Paithan',base:'#0f7a6b',base2:'#0b5e52',border:'#7a1a6e',zari:'#e9be58',motif:'butta',price:26500},
+ {id:'haldi',name:'Haldi Chanderi',town:'Chanderi',base:'#f2b705',base2:'#d99300',border:'#b3122e',zari:'#fff1bd',motif:'check',price:9800},
+ {id:'rani',name:'Rani Patola',town:'Patan',base:'#d6246e',base2:'#9e1250',border:'#2a1a5e',zari:'#f4cf6a',motif:'ikat',price:31200},
+ {id:'pista',name:'Pista Kota',town:'Kota',base:'#8fc45e',base2:'#6fa540',border:'#5b2a86',zari:'#f3d27a',motif:'stripe',price:7400},
+ {id:'jamun',name:'Jamun Tussar',town:'Bhagalpur',base:'#5b1f6e',base2:'#43144f',border:'#e07a1f',zari:'#efc163',motif:'paisley',price:12900},
+ {id:'sindoor',name:'Sindoor Bandhani',town:'Jamnagar',base:'#e0401c',base2:'#b52c10',border:'#1d5e2a',zari:'#f2c75c',motif:'dots',price:8600},
+ {id:'ivory',name:'Ivory Kasavu',town:'Balaramapuram',base:'#f3e7cc',base2:'#e6d6b2',border:'#c99a2e',zari:'#c9962a',motif:'stripe',price:6900},
+ {id:'koorai',name:'Koorai Check',town:'Thanjavur',base:'#2f8f3a',base2:'#f2c40c',border:'#b3122e',zari:'#f6d36b',motif:'check',price:15600}
+];
+const byId=Object.fromEntries(SILKS.map(s=>[s.id,s]));
+
+/* ---------- procedural saree textures (colour + zari mask for sheen) ---------- */
+function paisley(c,x,y,s,r,fill,dot){
+  c.save();c.translate(x,y);c.rotate(r);c.fillStyle=fill;c.beginPath();
+  c.moveTo(0,-s);c.bezierCurveTo(s*.95,-s*.85,s,s*.55,0,s);
+  c.bezierCurveTo(-s*.85,s*.9,-s*.95,-.05*s,-s*.25,-s*.25);
+  c.bezierCurveTo(0,-s*.5,-s*.55,-s*.95,0,-s);c.fill();
+  if(dot){c.fillStyle=dot;c.beginPath();c.arc(s*.05,s*.3,s*.32,0,7);c.fill();c.fillStyle=fill;c.beginPath();c.arc(s*.05,s*.3,s*.14,0,7);c.fill();}
+  c.restore();
+}
+function paint(c,W,H,s,m,o){
+  const C=x=>m?'#000':x, Z=m?'#fff':s.zari, k=o.scale||1;
+  c.fillStyle=C(s.base);c.fillRect(0,0,W,H);
+  const bt=o.border?H*(o.bw||.13):0, bb=o.bottomOnly?0:bt, px=o.pallu?W*.72:W;
+  c.save();c.beginPath();c.rect(0,bb,px,H-bb-bt);c.clip();
+  const st=s.motif;
+  if(st==='butta'||st==='paisley'){
+    const g=(st==='butta'?62:120)*k, sz=(st==='butta'?11:30)*k;
+    for(let y=bb+g/2,r=0;y<H;y+=g*.8,r++)for(let x=(r%2?g/2:0)+g/3;x<px+g;x+=g){paisley(c,x,y,sz,.5,Z,st==='paisley'?C(s.base):0);if(st==='paisley'){c.fillStyle=Z;for(let a=0;a<6;a++){c.beginPath();c.arc(x+Math.cos(a)*sz*1.7,y+Math.sin(a)*sz*1.7,2.4*k,0,7);c.fill();}}}
+  }else if(st==='check'){
+    const g=70*k;c.globalAlpha=m?1:.6;c.fillStyle=C(s.base2);
+    for(let x=0;x<px;x+=g)c.fillRect(x,0,g*.42,H);for(let y=bb;y<H;y+=g)c.fillRect(0,y,px,g*.42);
+    c.globalAlpha=1;c.fillStyle=Z;for(let x=g*.42;x<px;x+=g)c.fillRect(x,0,3*k,H);for(let y=bb+g*.42;y<H;y+=g)c.fillRect(0,y,px,3*k);
+  }else if(st==='stripe'){
+    const g=46*k;for(let x=0;x<px;x+=g){c.fillStyle=C(s.base2);c.fillRect(x,0,g*.35,H);c.fillStyle=Z;c.fillRect(x+g*.6,0,2.5*k,H);}
+  }else if(st==='dots'){
+    if(!m){const g=34*k;c.fillStyle='#fff3d6';for(let y=bb,r=0;y<H;y+=g,r++)for(let x=r%2?g/2:0;x<px;x+=g){for(const[dx,dy]of[[0,0],[-5,0],[5,0],[0,-5],[0,5]]){c.beginPath();c.arc(x+dx*k,y+dy*k,1.9*k,0,7);c.fill();}}}
+  }else if(st==='ikat'){
+    const g=84*k;c.lineWidth=14*k;c.strokeStyle=C(s.base2);
+    for(let x=-H;x<px+H;x+=g){c.beginPath();c.moveTo(x,0);c.lineTo(x+H,H);c.stroke();c.beginPath();c.moveTo(x+H,0);c.lineTo(x,H);c.stroke();}
+    c.fillStyle=Z;for(let y=bb,r=0;y<H;y+=g/2,r++)for(let x=r%2?g/2:0;x<px;x+=g){c.beginPath();c.moveTo(x,y-7*k);c.lineTo(x+7*k,y);c.lineTo(x,y+7*k);c.lineTo(x-7*k,y);c.fill();}
+  }
+  if(o.rich){const g=31*k*1.6;c.fillStyle=Z;for(let y=bb,r=0;y<H;y+=g,r++)for(let x=r%2?g/2:0;x<px;x+=g){c.beginPath();c.arc(x,y,2.2*k*1.6,0,7);c.fill();}}
+  if(!m){const gr=c.createLinearGradient(0,0,W,H);gr.addColorStop(0,'rgba(255,255,255,.12)');gr.addColorStop(.55,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.18)');c.fillStyle=gr;c.fillRect(0,0,px,H);}
+  c.restore();
+  const band=(y0,h,dir)=>{
+    c.fillStyle=C(s.border);c.fillRect(0,y0,px,h);c.fillStyle=Z;
+    c.fillRect(0,y0+h*.12,px,h*.08);c.fillRect(0,y0+h*.3,px,h*.03);
+    const tw=h*.22,ty=dir>0?y0+h:y0;
+    for(let x=0;x<px;x+=tw*1.1){c.beginPath();c.moveTo(x,ty);c.lineTo(x+tw*.55,ty-dir*tw*1.3);c.lineTo(x+tw*1.1,ty);c.fill();}
+    for(let x=tw;x<px;x+=tw*2.4)paisley(c,x,y0+h*.6,h*.11,Math.PI/2,Z,0);
+  };
+  if(o.border){band(H-bt,bt,-1);if(!o.bottomOnly)band(0,bt,1);}
+  if(o.pallu){
+    c.fillStyle=C(s.border);c.fillRect(px,0,W-px,H);c.fillStyle=Z;
+    for(let i=0;i<4;i++)c.fillRect(px+i*(W-px)/4,0,(W-px)*.05,H);
+    const pw=(W-px)/4;
+    for(let i=0;i<4;i++)for(let y=pw*.6;y<H;y+=pw*1.1)paisley(c,px+pw*(i+.55),y,pw*.32,.4,Z,C(s.border));
+  }
+}
+function canvasOf(s,W,H,o,m){const cv=document.createElement('canvas');cv.width=W;cv.height=H;paint(cv.getContext('2d'),W,H,s,m,o);return cv;}
+const IMG={};
+SILKS.forEach(s=>{IMG[s.id]=canvasOf(s,360,480,{border:true,bw:.16,scale:.75}).toDataURL('image/jpeg',.85);});
+const bg=id=>`background-image:url(${IMG[id]})`;
+
+/* ---------- marquee ---------- */
+const words='Kanjivaram ✦ Pure zari ✦ Banarasi ✦ Handwoven ✦ Paithani ✦ Temple borders ✦ Patola ✦ Silk Mark certified ✦ ';
+$('#strip').textContent=words.repeat(4);
+
+/* ---------- cart ---------- */
+let cart=[];
+try{cart=JSON.parse(localStorage.getItem('taana-bag')||'[]')}catch(e){cart=[]}
+const save=()=>{try{localStorage.setItem('taana-bag',JSON.stringify(cart))}catch(e){}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tt;
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),2200);}
+function addToCart(item){const f=cart.find(c=>c.key===item.key);f?f.q++:cart.push({...item,q:1});save();renderCart();toast(item.name+' added to bag');}
+function renderCart(){
+  const n=cart.reduce((a,c)=>a+c.q,0),tot=cart.reduce((a,c)=>a+c.q*c.price,0);
+  $('#bagN').textContent=n;$('#cartTot').textContent=inr(tot);
+  $('#items').innerHTML=cart.length?cart.map((c,i)=>`<div class="it"><i style="${bg(c.swatch)}"></i><div><b>${esc(c.name)}</b><br><small>${esc(c.kind)} · ${inr(c.price)}</small></div><div class="qty"><button data-q="${i}" data-d="-1" aria-label="One less">−</button>${c.q}<button data-q="${i}" data-d="1" aria-label="One more">+</button></div></div>`).join(''):'<p class="empty-cart">Your bag is empty. Pick a silk from the rail or weave a trio.</p>';
+  const msg='Hello Taana Silks, I would like to order:\n'+cart.map(c=>`${c.q} x ${c.name} (${c.kind}) ${inr(c.price*c.q)}`).join('\n')+`\nTotal ${inr(tot)}`;
+  $('#waOrder').href='https://wa.me/919800000000?text='+encodeURIComponent(msg);
+}
+$('#items').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const c=cart[+b.dataset.q];c.q+=+b.dataset.d;if(c.q<1)cart.splice(+b.dataset.q,1);save();renderCart();});
+$('#bagBtn').onclick=()=>$('#drawer').classList.add('open');
+$('#closeBag').onclick=()=>$('#drawer').classList.remove('open');
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#drawer').classList.remove('open');});
+renderCart();
+
+/* ---------- Pick a silk cards + bridal arches ---------- */
+$('#cards').innerHTML=SILKS.map(s=>`<button class="card" data-id="${s.id}" style="background:${s.base}"><h3 style="color:${s.id==='ivory'||s.id==='haldi'?'#3b0a14':'#fff'}">${s.name.replace(' ','<br>')}</h3><div class="fab" style="${bg(s.id)}"></div><span>${s.town} · ${inr(s.price)}</span></button>`).join('');
+$('#cards').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;const s=byId[c.dataset.id];addToCart({key:'saree-'+s.id,name:s.name,kind:'Silk saree',price:s.price,swatch:s.id});});
+const BRIDAL=[['kumkum','Maharani Kanjivaram',64000],['neel','Shehnai Banarasi',58500],['mor','Peshwai Paithani',72000],['rani','Raj Patola',96000],['jamun','Mehfil Tussar',41000],['koorai','Muhurtham Koorai',38500],['sindoor','Gharchola Bandhani',34000]];
+$('#arches').innerHTML=BRIDAL.map(([id,n,p])=>`<button class="arch" data-id="${id}" data-n="${n}" data-p="${p}" style="${bg(id)}"><div><b>${n}</b><small>${byId[id].town} · ${inr(p)}</small></div></button>`).join('');
+$('#arches').addEventListener('click',e=>{const a=e.target.closest('.arch');if(!a)return;addToCart({key:'bridal-'+a.dataset.n,name:a.dataset.n,kind:'Bridal saree',price:+a.dataset.p,swatch:a.dataset.id});});
+function tilt(sc,fn){const go=()=>{const r=sc.getBoundingClientRect(),cx=r.left+r.width/2;for(const el of sc.children){const b=el.getBoundingClientRect();const d=Math.max(-1,Math.min(1,(b.left+b.width/2-cx)/(r.width/2)));fn(el,d);}};sc.addEventListener('scroll',()=>requestAnimationFrame(go),{passive:true});addEventListener('resize',go);go();}
+tilt($('#cards'),(el,d)=>{el.style.setProperty('--ry',(-d*28).toFixed(1)+'deg');el.style.setProperty('--tz',(-Math.abs(d)*60).toFixed(0)+'px');});
+tilt($('#arches'),(el,d)=>{el.style.setProperty('--ty',(Math.abs(d)*46).toFixed(0)+'px');el.style.setProperty('--sc',(1.06-Math.abs(d)*.16).toFixed(3));});
+const step=(sc,dir)=>{const w=sc.firstElementChild.getBoundingClientRect().width+20;sc.scrollBy({left:dir*w,behavior:RM?'auto':'smooth'});};
+document.querySelectorAll('[data-scroll]').forEach(b=>b.onclick=()=>step($('#'+b.dataset.scroll),+b.dataset.dir));
+['cards','arches'].forEach(id=>$('#'+id).addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();step($('#'+id),1)}if(e.key==='ArrowLeft'){e.preventDefault();step($('#'+id),-1)}}));
+addEventListener('load',()=>{const a=$('#arches');a.scrollLeft=(a.scrollWidth-a.clientWidth)/2;});
+
+/* ---------- rail items ---------- */
+const ITEMS=[];
+SILKS.forEach(s=>ITEMS.push({kind:'saree',label:'Silk saree',s,price:s.price,name:s.name}));
+['rani','haldi','mor','sindoor'].forEach(id=>{const s=byId[id];ITEMS.splice(ITEMS.findIndex(i=>i.s.id===id)+1,0,{kind:'half',label:'Half saree',s,price:Math.round(s.price*.62/100)*100,name:s.name.split(' ')[0]+' half saree'});});
+['neel','kumkum','jamun','koorai'].forEach((id,j)=>{const s=byId[id];ITEMS.splice(3+j*4,0,{kind:'blouse',label:'Readymade blouse',s,price:[2400,2900,2200,2600][j],name:s.name.split(' ')[0]+' silk blouse'});});
+let railSel=0,railFilter='all';
+function renderPick(){const it=ITEMS[railSel];$('#pick').innerHTML=`<div class="t"><b>${esc(it.name)}</b><small>${it.label} · ${it.s.town} silk</small></div><span class="pr">${inr(it.price)}</span><button class="btn b-red" id="pickAdd">Add to bag</button>`;$('#pickAdd').onclick=()=>addToCart({key:it.kind+'-'+it.s.id,name:it.name,kind:it.label,price:it.price,swatch:it.s.id});}
+renderPick();
+
+/* ---------- weave selection ---------- */
+let trio=['kumkum','neel','haldi'];
+$('#sws').innerHTML=SILKS.map(s=>`<button class="sw" data-id="${s.id}" style="${bg(s.id)}" aria-label="${s.name}" title="${s.name}"></button>`).join('');
+function renderTrio(){
+  document.querySelectorAll('.sw').forEach(b=>{const i=trio.indexOf(b.dataset.id);b.setAttribute('aria-pressed',i>=0);b.innerHTML=i>=0?`<i>${i+1}</i>`:'';});
+  $('#slots').innerHTML=[0,1,2].map(i=>trio[i]?`<li><span>${i+1}. ${byId[trio[i]].name}</span><span>${inr(byId[trio[i]].price)}</span></li>`:`<li class="empty"><span>${i+1}. Empty thread</span><span>—</span></li>`).join('');
+  const sum=trio.reduce((a,id)=>a+byId[id].price,0),tot=trio.length===3?Math.round(sum*.9):sum;
+  $('#trioTot').textContent=inr(tot);$('#trioAdd').disabled=!trio.length;$('#trioAdd').style.opacity=trio.length?1:.5;
+  if(window.__weave)window.__weave(trio);
+}
+$('#sws').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;const id=b.dataset.id,i=trio.indexOf(id);if(i>=0)trio.splice(i,1);else{if(trio.length>=3)trio.shift();trio.push(id);}renderTrio();});
+$('#trioAdd').onclick=()=>{if(!trio.length)return;const sum=trio.reduce((a,id)=>a+byId[id].price,0),tot=trio.length===3?Math.round(sum*.9):sum;addToCart({key:'trio-'+trio.join('-'),name:trio.map(id=>byId[id].name.split(' ')[0]).join(' + ')+' trio',kind:trio.length===3?'Trio, 10% off':'Weave set',price:tot,swatch:trio[0]});};
+renderTrio();
+
+/* ---------- nav highlight ---------- */
+const links=[...document.querySelectorAll('nav ul a')];
+const so=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id));}),{rootMargin:'-45% 0px -50% 0px'});
+['silks','rail','weave','bridal','visit'].forEach(id=>so.observe($('#'+id)));
+
+/* ---------- WebGL ---------- */
+if(!window.THREE){
+  $('#heroFallback').style.backgroundImage=`url(${canvasOf(SILKS[0],1600,900,{border:true,pallu:true,scale:1.3}).toDataURL('image/jpeg',.85)})`;
+  $('#railStage').style.display='none';$('.weave-stage').style.display='none';
+}else{
+  const T=THREE,scenes=[];
+  function mk(cv,fov,z){
+    const r=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.outputEncoding=T.sRGBEncoding;
+    const sc=new T.Scene(),cam=new T.PerspectiveCamera(fov,1,.1,100);cam.position.z=z;
+    let w=0,h=0;const o={r,sc,cam,cv,vis:true,resize(){const W=cv.clientWidth,H=cv.clientHeight;if(W&&H&&(W!==w||H!==h)){w=W;h=H;r.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();}}};
+    const io=new IntersectionObserver(([e])=>{o.vis=e.isIntersecting},{rootMargin:'120px'});io.observe(cv);
+    sc.add(new T.AmbientLight(0xffffff,.6));const d=new T.DirectionalLight(0xfff2de,.75);d.position.set(-3,4,6);sc.add(d);
+    scenes.push(o);return o;
+  }
+  const maxAniso=8;
+  function texOf(s,W,H,o){const map=new T.CanvasTexture(canvasOf(s,W,H,o,false)),spec=new T.CanvasTexture(canvasOf(s,W,H,o,true));map.encoding=T.sRGBEncoding;map.anisotropy=spec.anisotropy=maxAniso;return{map,spec};}
+  const silkMat=(t,extra)=>new T.MeshPhongMaterial(Object.assign({map:t.map,specularMap:t.spec,specular:new T.Color('#ffd47e'),shininess:60,side:T.DoubleSide},extra||{}));
+
+  /* hero: rippling silk */
+  const H=mk($('#heroGL'),40,9);
+  const hg=new T.PlaneGeometry(18,10,140,80),hb=hg.attributes.position.array.slice();
+  const hm=new T.Mesh(hg,silkMat(texOf({...SILKS[0],motif:'paisley'},2048,1152,{border:true,pallu:true,scale:.62,rich:true,bw:.1}),{shininess:80}));
+  hm.rotation.x=-.22;H.sc.add(hm);
+  const hp=new T.PointLight(0xffc56a,1.5,30);hp.position.set(2,1,4);H.sc.add(hp);
+  H.tick=t=>{
+    const p=hg.attributes.position.array;
+    for(let i=0;i<p.length;i+=3){const x=hb[i],y=hb[i+1];p[i+2]=Math.sin(x*.45+t*.9)*.45+Math.sin(y*.8+x*.25+t*1.3)*.22+Math.sin(x*1.7-t*1.6)*.06;}
+    hg.attributes.position.needsUpdate=true;hg.computeVertexNormals();
+    hp.position.x=Math.sin(t*.5)*5;hp.position.y=Math.cos(t*.35)*2;
+    const pr=Math.min(1,scrollY/innerHeight);H.cam.position.z=9-pr*3.4;H.cam.position.y=-pr*.8;hm.rotation.z=pr*.12;
+  };
+
+  /* rail: hanging pieces */
+  const R=mk($('#railGL'),34,7.4);R.cam.position.y=.05;
+  const SP=1.3,pieces=[];
+  const rail=new T.Mesh(new T.CylinderGeometry(.035,.035,60,10),new T.MeshPhongMaterial({color:0x9a9a9a,shininess:90}));rail.rotation.z=Math.PI/2;rail.position.y=1.72;R.sc.add(rail);
+  const woodM=new T.MeshPhongMaterial({color:0x8a5a2b,shininess:40});
+  function hanger(){
+    const g=new T.Group();
+    const hook=new T.Mesh(new T.TorusGeometry(.09,.014,6,16,Math.PI*1.4),new T.MeshPhongMaterial({color:0xb8b8b8,shininess:90}));hook.position.y=1.68;hook.rotation.z=-.4;g.add(hook);
+    const bar=(x1,y1,x2,y2)=>{const l=Math.hypot(x2-x1,y2-y1),m=new T.Mesh(new T.CylinderGeometry(.022,.022,l,6),woodM);m.position.set((x1+x2)/2,(y1+y2)/2,0);m.rotation.z=Math.atan2(y2-y1,x2-x1)-Math.PI/2;g.add(m);};
+    bar(0,1.6,-.52,1.32);bar(0,1.6,.52,1.32);bar(-.52,1.32,.52,1.32);
+    return g;
+  }
+  function drape(w,h,folds,flare){
+    const g=new T.PlaneGeometry(w,h,14,30);g.translate(0,-h/2,0);const p=g.attributes.position.array;
+    for(let i=0;i<p.length;i+=3){const x=p[i],y=-p[i+1]/h;p[i]=x*(1+y*flare);p[i+2]=Math.sin((x/w+.5)*Math.PI*folds)*.05*(.4+y)-.12*(x*x);}
+    g.computeVertexNormals();return g;
+  }
+  ITEMS.forEach((it,i)=>{
+    const g=new T.Group();g.add(hanger());
+    if(it.kind==='saree'){
+      const t=texOf(it.s,1024,512,{border:true,pallu:true,scale:.9});[t.map,t.spec].forEach(x=>{x.center.set(.5,.5);x.rotation=Math.PI/2;});
+      const m=new T.Mesh(drape(1.04,2.9,5,.12),silkMat(t));m.position.y=1.32;g.add(m);
+    }else if(it.kind==='half'){
+      const t=texOf(it.s,1024,512,{border:true,bottomOnly:true,bw:.2,scale:.8});
+      const sk=new T.Mesh(new T.CylinderGeometry(.24,.78,1.75,48,6,true),silkMat(t));sk.position.y=-.55;g.add(sk);
+      const bt=texOf(byId[it.s.id==='haldi'?'rani':'kumkum'],256,256,{scale:.5});
+      const bod=new T.Mesh(drape(.62,.8,3,-.25),silkMat(bt));bod.position.y=1.32;g.add(bod);
+      const du=new T.Mesh(drape(.34,2.2,3,.05),silkMat(texOf(it.s,512,256,{border:true,scale:.5})));du.position.set(.42,1.3,.1);du.rotation.z=.12;g.add(du);
+    }else{
+      const t=texOf(it.s,512,512,{border:true,bottomOnly:true,bw:.14,scale:.6});
+      const body=new T.Mesh(drape(.86,.9,3,-.08),silkMat(t));body.position.y=1.32;g.add(body);
+      [-1,1].forEach(sd=>{const sl=new T.Mesh(drape(.34,.38,2,.2),silkMat(t));sl.position.set(sd*.5,1.28,-.01);sl.rotation.z=sd*.7;g.add(sl);});
+    }
+    g.traverse(o=>{o.userData.idx=i});R.sc.add(g);
+    pieces.push({g,it,x:i*SP,y:0,z:0,s:1,tx:i*SP,ty:0,tz:0,ts:1});
+  });
+  let off=0,toff=0,hover=-1,drag=null;
+  const viewW=()=>2*R.cam.position.z*Math.tan(T.MathUtils.degToRad(R.cam.fov/2))*R.cam.aspect;
+  const shown=()=>pieces.filter(p=>railFilter==='all'||p.it.kind===railFilter);
+  const maxOff=()=>Math.max(0,shown().length-Math.floor(viewW()/SP));
+  const clampOff=()=>{toff=Math.max(0,Math.min(maxOff(),toff));};
+  function layout(){let k=0;pieces.forEach(p=>{const on=railFilter==='all'||p.it.kind===railFilter;p.on=on;p.slot=on?k++:-1;});clampOff();}
+  layout();
+  document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c));railFilter=c.dataset.f;toff=0;layout();const f=shown()[0];if(f){railSel=pieces.indexOf(f);renderPick();}});
+  $('#railPrev').onclick=()=>{toff-=2;clampOff();};
+  $('#railNext').onclick=()=>{toff+=2;clampOff();};
+  const ray=new T.Raycaster(),pt=new T.Vector2();
+  function hit(e){const r=R.cv.getBoundingClientRect();pt.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pt,R.cam);const h=ray.intersectObjects(pieces.filter(p=>p.on).map(p=>p.g),true)[0];return h?h.object.userData.idx:-1;}
+  R.cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,o:toff,moved:0};});
+  addEventListener('pointerup',e=>{if(drag&&drag.moved<6&&e.target===R.cv){const i=hit(e);if(i>=0){railSel=i;renderPick();}}drag=null;});
+  R.cv.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x;drag.moved=Math.max(drag.moved,Math.abs(dx));toff=drag.o-dx*(viewW()/R.cv.clientWidth)/SP;clampOff();}hover=e.pointerType==='mouse'?hit(e):-1;R.cv.style.cursor=hover>=0?'pointer':'grab';});
+  R.cv.addEventListener('pointerleave',()=>{hover=-1;});
+  R.tick=t=>{
+    off+=(toff-off)*.12;const left=-viewW()/2+SP*.75;
+    pieces.forEach((p,i)=>{
+      const lift=i===hover||i===railSel;
+      p.tx=p.on?left+(p.slot-off)*SP:p.tx;p.ty=p.on?(lift?.12:0):-7;p.tz=lift?.55:0;p.ts=p.on?(lift?1.06:1):.6;
+      p.x+=(p.tx-p.x)*.12;p.y+=(p.ty-p.y)*.1;p.z+=(p.tz-p.z)*.12;p.s+=(p.ts-p.s)*.12;
+      p.g.position.set(p.x,p.y-.35,p.z);p.g.scale.setScalar(p.s);p.g.rotation.z=Math.sin(t*1.1+i)*.018;p.g.rotation.y=Math.sin(t*.7+i*1.3)*.08;
+    });
+  };
+
+  /* weave: three braiding ribbons */
+  const Wv=mk($('#weaveGL'),40,7);
+  const ribbons=[0,1,2].map(k=>{const g=new T.PlaneGeometry(24,1,360,2);const m=new T.Mesh(g,new T.MeshPhongMaterial({side:T.DoubleSide,shininess:70,specular:new T.Color('#ffd47e')}));m.userData.base=g.attributes.position.array.slice();m.userData.ph=k*Math.PI*2/3;Wv.sc.add(m);return m;});
+  const ribTex={};
+  window.__weave=ids=>ribbons.forEach((m,k)=>{const id=ids[k];m.visible=!!id;if(!id)return;if(!ribTex[id]){const t=texOf(byId[id],1024,256,{border:true,bw:.18,scale:.55});[t.map,t.spec].forEach(x=>{x.wrapS=T.RepeatWrapping;x.repeat.x=5;});ribTex[id]=t;}m.material.map=ribTex[id].map;m.material.specularMap=ribTex[id].spec;m.material.needsUpdate=true;});
+  window.__weave(trio);
+  Wv.tick=t=>{
+    const narrow=Wv.cam.aspect<1.1,A=narrow?.45:.62,Wd=narrow?.6:.82;
+    ribbons.forEach(m=>{if(!m.visible)return;const b=m.userData.base,ph=m.userData.ph,p=m.geometry.attributes.position.array;
+      for(let i=0;i<p.length;i+=3){const x=b[i],v=b[i+1],q=x*.42+t*.7+ph,a=x*.5+t*.9+ph;p[i]=x;p[i+1]=Math.sin(q)*A+v*Wd*Math.cos(a);p[i+2]=Math.cos(q)*A+v*Wd*Math.sin(a);}
+      m.geometry.attributes.position.needsUpdate=true;m.geometry.computeVertexNormals();});
+    Wv.sc.rotation.z=-.08;
+  };
+
+  let still=false;
+  function frame(ms){
+    const t=RM?2:ms/1000;
+    for(const s of scenes){if(!s.vis)continue;s.resize();s.tick(t);s.r.render(s.sc,s.cam);}
+    if(!(RM&&still)){still=RM;}
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+}
+</script>
