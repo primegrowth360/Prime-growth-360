@@ -340,8 +340,41 @@ function composite(t,shot,p){
   grain(o,1080,1920,t,.035);
 }
 
+
+// ================= promo overlays (opening hook + end card) =================
+const PROMO=new URLSearchParams(location.search).has('promo');
+function fadeUp(t,start,dur=.45){ const a=clamp((t-start)/dur); return [easeIO(a),(1-easeIO(a))*26]; }
+function txtC(str,y,font,col,a,dy=0,ls=0){ o.save(); o.globalAlpha=a; o.font=font; o.fillStyle=col; o.textAlign='center';
+  if('letterSpacing' in o) o.letterSpacing=ls+'px'; o.shadowColor='rgba(0,0,0,.6)'; o.shadowBlur=18; o.fillText(str,540,y+dy); o.restore(); }
+function hook(t){ if(t>2.3) return; const a=clamp(t/.25)*(1-clamp((t-2.0)/.3));
+  const g=o.createLinearGradient(0,WIN_Y+360,0,WIN_Y+608); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,`rgba(0,0,0,${.7*a})`); o.fillStyle=g; o.fillRect(0,WIN_Y+360,1080,248);
+  txtC('Edited with AI',WIN_Y+520,'500 62px LuxSerif','#fff',a,(1-a)*14);
+  txtC('IN JUST ONE CLICK',WIN_Y+568,'600 26px LuxSans','#ff6aa8',a,(1-a)*14,8); }
+function endCard(t){ const e=t-10; const a=clamp(e/.6);
+  o.fillStyle=`rgba(6,2,4,${.86*easeIO(a)})`; o.fillRect(0,0,1080,1920);
+  const rg=o.createRadialGradient(540,1000,40,540,1000,820); rg.addColorStop(0,`rgba(140,20,60,${.38*a})`); rg.addColorStop(1,'rgba(0,0,0,0)'); o.fillStyle=rg; o.fillRect(0,0,1080,1920);
+  drawLogo(540,152);
+  let [q,dy]=fadeUp(e,.25); txtC('THIS ENTIRE EDIT WAS MADE WITH AI',560,'600 28px LuxSans','#ff6aa8',q,dy,5);
+  [q,dy]=fadeUp(e,.4); txtC('AI Video',720,'500 130px LuxSerif','#fff',q,dy);
+  [q,dy]=fadeUp(e,.52); txtC('Editing Course',860,'500 130px LuxSerif','#fff',q,dy);
+  [q,dy]=fadeUp(e,.7); o.save(); o.globalAlpha=q; o.fillStyle='#ff4f9a'; o.fillRect(540-90*q,930,180*q,3); o.restore();
+  txtC('Your Creativity + AI = Unlimited Possibilities',1010,'500 32px LuxSans','rgba(255,235,242,.92)',q,dy);
+  [q,dy]=fadeUp(e,.95); const pulse=1+.025*Math.exp(-((e%0.5)/0.5)*6)*(e>1.2);
+  o.save(); o.globalAlpha=q; o.translate(540,1200+dy); o.scale(pulse,pulse);
+  o.shadowColor='rgba(255,60,140,.75)'; o.shadowBlur=50; const bg=o.createLinearGradient(-310,0,310,0); bg.addColorStop(0,'#c4185a'); bg.addColorStop(1,'#ff4f9a');
+  o.fillStyle=bg; o.beginPath(); o.roundRect(-310,-64,620,128,64); o.fill(); o.shadowBlur=0;
+  o.fillStyle='#fff'; o.font='600 46px LuxSans'; o.textAlign='center'; if('letterSpacing' in o) o.letterSpacing='6px'; o.fillText('ENROLL NOW',4,16); o.restore();
+  [q,dy]=fadeUp(e,1.15); txtC('CALL / WHATSAPP',1360,'600 24px LuxSans','rgba(255,200,220,.75)',q,dy,6);
+  txtC('84603 72867',1455,'600 92px LuxSans','#fff',q,dy,2);
+  o.fillStyle=`rgba(6,2,4,${.9*easeIO(a)})`; o.fillRect(0,1650,1080,230);
+  txtC('Prime Growth',1752,'500 142px LuxSerif','#fff',1,0);
+  [q,dy]=fadeUp(e,1.35); txtC('A I   V I D E O   E D I T I N G',1820,'500 30px LuxSans','rgba(255,255,255,.8)',q,dy*.5);
+  grain(o,1080,1920,t,.03);
+}
+
 window.renderFrame=(t)=>{ const i=Math.min(19,Math.floor(t/SHOT_LEN+1e-6)); const p=clamp((t-i*SHOT_LEN)/SHOT_LEN);
-  renderShot(i,p,t); composite(t,i,p); return out.toDataURL('image/jpeg',0.93); };
+  renderShot(i,t>=10?1+(t-10)*.12:p,t); composite(t,i,p);
+  if(PROMO){ hook(t); if(t>=10) endCard(t); } return out.toDataURL('image/jpeg',0.93); };
 
 await document.fonts.load('500 40px LuxSerif'); await document.fonts.load('500 20px LuxSans'); await document.fonts.load('600 20px LuxSans');
 // storyboard thumbnails = mid-frame of each shot

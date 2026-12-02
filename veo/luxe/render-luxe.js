@@ -11,11 +11,11 @@ const server = http.createServer((req, res) => {
 (async () => {
   await new Promise(r => server.listen(0, r));
   const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
-  const times = process.argv[3] ? process.argv[3].split(',').map(Number) : Array.from({ length: 300 }, (_, i) => i / 30);
+  const times = process.argv[3] ? process.argv[3].split(',').map(Number) : Array.from({ length: Math.round((+process.env.DUR || 10) * 30) }, (_, i) => i / 30);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
   page.on('console', m => console.log('[page]', m.text())); page.on('pageerror', e => console.log('[err]', e.message));
-  await page.goto(`http://localhost:${server.address().port}/${process.env.PAGE || "film.html"}`);
+  await page.goto(`http://localhost:${server.address().port}/${process.env.PAGE || "film.html"}${process.env.QS || ""}`);
   await page.waitForFunction(() => window.ready === true, null, { timeout: 300000 });
   const t0 = Date.now();
   for (let i = 0; i < times.length; i++) {
