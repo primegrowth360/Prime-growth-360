@@ -1,5 +1,7 @@
 # Prime Growth 360 CRM
 
+> Also in this repo: [`website/`](website/README.md), the **Samudra by TRILOK Group** luxury real estate website.
+
 A simple, free CRM for **MSMEs and small businesses of any kind**: shops, manufacturers, traders, agencies, clinics, coaching centres, real-estate firms and service providers.
 
 It runs entirely in the web browser. There is nothing to install, no server and no monthly fee. Your data stays on your device.
