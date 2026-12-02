@@ -1,0 +1,408 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Velmora Showroom</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a premium car dealership website, confident and calm
+   IDEA a real night showroom: six cars in lit bays, then the cream sales brochure for one car
+   PICTURE the live 3D showroom (mirror floor, hex LED ceiling, backlit wall) and a draggable 3D car
+   COLOUR night navy #0b1633 + black floor, showroom orange #f39a2b; brochure cream #efe9df, ink #15171c, navy #121a33
+   TYPE Manrope 800 display + Inter text
+   LAYOUT laptop: full-bleed 3D hero, headline top-left, car card bottom-left, picker bottom-right; detail = cards left, sticky 3D car right. phone: headline, 3D, card stacked under */
+:root{color-scheme:dark;--navy:#0b1633;--night:#05080f;--orange:#f39a2b;--orange2:#ffb45c;--cream:#efe9df;--paper:#f8f4ee;--ink:#15171c;--muted:#5d5f66;--line:#d9d1c4;--deep:#121a33}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--night);color:#fff;font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:Manrope,Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+.gut{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+/* nav */
+.nav{position:absolute;z-index:20;top:0;left:0;right:0;display:flex;align-items:center;gap:28px;padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:12px}
+.logo{font:800 24px/1 Manrope,sans-serif;letter-spacing:-.03em;text-decoration:none;display:flex;align-items:center;gap:9px}
+.logo i{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--orange),#e0581f);display:inline-block;transform:skewX(-12deg)}
+.links{display:flex;gap:22px;margin-left:auto;font-size:15px;color:#cdd5e8}
+.links a{text-decoration:none}.links a:hover{color:#fff}
+.pill{border:0;border-radius:999px;padding:12px 20px;font-weight:600;font-size:15px;white-space:nowrap;min-height:44px}
+.pill.or{background:var(--orange);color:#1a1004}.pill.or:hover{background:var(--orange2)}
+.pill.dk{background:var(--deep);color:#fff}.pill.dk:hover{background:#1d2850}
+.pill.gh{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18)}
+.pill:focus-visible,.sw:focus-visible,.tab:focus-visible,.pk:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+/* hero */
+.hero{position:relative;height:min(100svh,900px);min-height:620px;background:radial-gradient(120% 80% at 50% 20%,#14275a,#0b1633 45%,#05080f);overflow:hidden}
+#stage{position:absolute;inset:0}
+#stage canvas,#dstage canvas{display:block;width:100%!important;height:100%!important;touch-action:pan-y}
+.hl{position:absolute;z-index:5;top:calc(env(safe-area-inset-top,0px) + 118px);left:0;pointer-events:none}
+.hl h1{font-size:clamp(40px,5.6vw,76px);font-weight:800;text-shadow:0 4px 30px rgba(0,0,0,.45)}
+.hl h1 em{font-style:normal;color:var(--orange)}
+.hl p{margin:14px 0 0;max-width:30ch;color:#c8d1e6;font-size:17px}
+.card{position:absolute;z-index:6;left:max(5vw,16px);bottom:28px;width:min(380px,calc(100% - 32px));background:rgba(8,12,24,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:20px 22px}
+.card h2{font-size:26px}.card .sub{color:#aeb8d0;font-size:14px;margin-top:4px}
+.specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.specs b{display:block;font:700 19px/1.1 Manrope,sans-serif;white-space:nowrap}.specs span{font-size:13px;color:#aeb8d0}
+.card .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.price{font:700 18px Manrope,sans-serif;white-space:nowrap}.price small{display:block;font:500 13px Inter;color:#aeb8d0}
+.picker{position:absolute;z-index:6;right:max(5vw,16px);bottom:28px;display:flex;flex-direction:column;align-items:flex-end;gap:14px;max-width:340px;text-align:right}
+.picker p{margin:0;color:#c8d1e6;font-size:15px}
+.ctrls{display:flex;align-items:center;gap:10px}
+.arw{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font-size:20px}
+.arw:hover{background:rgba(255,255,255,.16)}
+.dots{display:flex;gap:6px}.dots button{width:9px;height:9px;padding:0;border-radius:9px;border:0;background:rgba(255,255,255,.3);transition:width .3s}
+.dots button.on{width:26px;background:var(--orange)}
+.load{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:var(--navy);transition:opacity .6s}
+.load div{width:min(320px,70vw);text-align:center;color:#c8d1e6;font-size:14px}
+.bar{height:3px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:12px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--orange)}
+/* light sections */
+.band{padding-block:clamp(44px,6vw,88px)}
+.how{background:var(--cream);color:var(--ink)}
+.how h2,.visit h2{font-size:clamp(32px,4vw,48px)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:32px}
+.step{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px}
+.step svg{width:44px;height:44px}
+.step h3{font-size:21px;margin:14px 0 6px}.step p{margin:0;color:var(--muted)}
+.visit{background:var(--deep);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;align-items:center}
+.visit p{color:#c8d1e6;max-width:52ch}
+.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.vgrid div{border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:16px}.vgrid b{display:block;font:700 17px Manrope,sans-serif;margin-bottom:4px}.vgrid span{color:#c8d1e6;font-size:15px}
+footer{background:#05080f;color:#8d97b0;font-size:14px;padding-block:28px;display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+/* detail */
+#detail{background:var(--cream);color:var(--ink);min-height:100svh}
+.dnav{display:flex;align-items:center;gap:18px;padding-top:calc(env(safe-area-inset-top,0px) + 16px);padding-bottom:16px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;background:var(--cream)}
+.dnav .logo{color:var(--ink)}
+.back{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:10px 16px;min-height:44px;color:var(--ink)}
+.dgrid{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:32px;padding-block:28px 64px}
+.dleft{display:flex;flex-direction:column;gap:18px}
+.dleft h1{font-size:clamp(32px,3.4vw,46px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:5px 12px;font-size:13px}
+label{font-size:13px;color:var(--muted);font-weight:500}
+select,input{font:16px Inter,sans-serif;width:100%;padding:12px 14px;border:1px solid #c9bfb0;border-radius:12px;background:#fff;color:var(--ink);margin-top:6px;min-height:46px}
+.prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pc{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.pc small{color:var(--muted);font-size:13px}.pc b{font:800 24px/1.1 Manrope,sans-serif;white-space:nowrap}.pc .pill{margin-top:8px;align-self:flex-start;padding:10px 16px}
+.sec h3{font-size:20px;margin-bottom:10px}
+.pkgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pk{text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;color:var(--ink)}
+.pk.on{border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
+.pk small{display:block;color:var(--muted);font-size:13px}.pk b{display:block;font:700 17px Manrope,sans-serif;margin-top:4px}.pk em{display:block;font:800 18px Manrope,sans-serif;font-style:normal;margin-top:2px;white-space:nowrap}
+.opt{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid var(--paper);box-shadow:0 0 0 1px #bdb3a4;padding:0}
+.sw.on{box-shadow:0 0 0 2px var(--ink)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg button{border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:10px 14px;min-height:44px;color:var(--ink);font-size:14px}
+.seg button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:14px;font-weight:600}
+.total b{font:800 26px Manrope,sans-serif;white-space:nowrap}
+.stbl{width:100%;border-collapse:collapse;font-size:15px}.stbl td{padding:9px 0;border-bottom:1px solid var(--line)}.stbl td:last-child{text-align:right;font-weight:600;white-space:nowrap}
+.dright{position:sticky;top:96px;height:calc(100svh - 128px);min-height:440px;display:flex;flex-direction:column;gap:12px}
+#dstage{flex:1;border-radius:24px;background:radial-gradient(70% 60% at 50% 55%,#fbf8f3,#ece4d8);position:relative;overflow:hidden}
+.hint{position:absolute;left:18px;top:16px;font-size:13px;color:var(--muted)}
+.tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.tab{border:0;background:transparent;border-radius:999px;padding:9px 15px;color:var(--muted);font-size:14px;min-height:40px}
+.tab.on{background:var(--deep);color:#fff}
+.note{font-size:13px;color:var(--muted)}
+/* modal */
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(5,8,15,.6);padding:16px}
+.mbox{background:var(--paper);color:var(--ink);border-radius:22px;padding:24px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px}
+.mbox h3{font-size:24px}
+.ok{background:#e7f3e8;border:1px solid #a9d3ad;color:#1d4d22;border-radius:14px;padding:14px;font-size:15px}
+@media(max-width:900px){
+ .links{display:none}.nav .pill{margin-left:auto}
+ .dgrid{grid-template-columns:minmax(0,1fr)}
+ .dright{position:relative;top:0;height:auto;min-height:0;order:-1}#dstage{height:min(78vw,440px);flex:none}.dnav .logo{display:none}.back{white-space:nowrap}
+ .visit{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+ .hero{height:auto;min-height:0;padding-top:calc(env(safe-area-inset-top,0px) + 96px)}
+ .hl{position:relative;top:0}.hl p{font-size:15px}
+ #stage{position:relative;height:56svh;min-height:330px;margin-top:8px}
+ .card{position:relative;left:auto;bottom:auto;width:auto;margin:0 16px}
+ .picker{position:relative;right:auto;bottom:auto;align-items:stretch;text-align:left;margin:16px 16px 24px;max-width:none}
+ .ctrls{justify-content:space-between}
+ .steps{grid-template-columns:minmax(0,1fr)}
+ .vgrid{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div id="showroom">
+ <section class="hero" aria-label="3D showroom">
+  <nav class="nav gut"><a class="logo" href="#showroom"><i></i>velmora</a>
+   <div class="links"><a href="#models">Models</a><a href="#how">How it works</a><a href="#visit">Visit</a></div>
+   <button class="pill or" data-book>Book a test drive</button></nav>
+  <div class="hl gut"><h1>Six cars.<br>Pick your <em>drive.</em></h1><p>Electric grand tourers, lit up and ready. Tap a car to open it in 3D.</p></div>
+  <div id="stage"></div>
+  <div class="card" id="models" aria-live="polite">
+   <h2 id="cName">Vela S</h2><div class="sub" id="cSub">Pearl White · Grand tourer</div>
+   <div class="specs"><div><b id="cRange">520 km</b><span>Range</span></div><div><b id="cAcc">4.6 s</b><span>0–100 km/h</span></div><div><b id="cPow">360 kW</b><span>Power</span></div></div>
+   <div class="row"><div class="price" id="cPrice">₹ 68.50 L<small>ex-showroom</small></div><button class="pill or" id="open">Explore in 3D</button></div>
+  </div>
+  <div class="picker"><p>Rent one for a day, a weekend, or take it home. Hover or swipe through the bays.</p>
+   <div class="ctrls"><button class="arw" id="prev" aria-label="Previous car">←</button><div class="dots" id="dots"></div><button class="arw" id="next" aria-label="Next car">→</button></div></div>
+  <div class="load" id="load"><div>Opening the showroom… <span id="lp">0%</span><div class="bar"><i id="lb"></i></div></div></div>
+ </section>
+ <section class="how band gut" id="how">
+  <h2>From the bay to your driveway</h2>
+  <div class="steps">
+   <div class="step"><svg viewBox="0 0 44 44" fill="none" stroke="#15171c" stroke-width="2.4"><rect x="5" y="14" width="34" height="16" rx="6"/><circle cx="13" cy="31" r="4" fill="#f39a2b" stroke="none"/><circle cx="31" cy="31" r="4" fill="#f39a2b" stroke="none"/></svg><h3>Pick a car</h3><p>Walk the bays online, spin any car in 3D and build the spec you want.</p></div>
+   <div class="step"><svg viewBox="0 0 44 44" fill="none" stroke="#15171c" stroke-width="2.4"><rect x="7" y="9" width="30" height="28" rx="5"/><path d="M7 17h30M15 5v8M29 5v8"/><circle cx="22" cy="27" r="4" fill="#f39a2b" stroke="none"/></svg><h3>Book a drive</h3><p>Choose a city day, a weekend escape or a wedding drive. We bring the car to you.</p></div>
+   <div class="step"><svg viewBox="0 0 44 44" fill="none" stroke="#15171c" stroke-width="2.4"><path d="M6 22 22 8l16 14v14H6z"/><rect x="17" y="26" width="10" height="10" fill="#f39a2b" stroke="none"/></svg><h3>Drive it home</h3><p>Make an offer, finance or trade in. Delivery in about 3 weeks after booking.</p></div>
+  </div>
+ </section>
+ <section class="visit band gut" id="visit">
+  <div><h2>Visit the showroom</h2><p>All six cars are on the floor every day, charged and ready for a test drive. Walk in or book a slot so a product genius is waiting at your bay.</p><button class="pill or" data-book>Book a test drive</button></div>
+  <div class="vgrid"><div><b>Address</b><span>SG Highway, Bodakdev, Ahmedabad 380054</span></div><div><b>Hours</b><span>Mon–Sun · 10:00–20:00</span></div><div><b>Call</b><span>+91 79 5550 1234</span></div><div><b>Email</b><span>drive@velmora.example</span></div></div>
+ </section>
+ <footer class="gut"><span>© 2026 Velmora Motors · sample dealership, prices and cars for demo</span><span>3D car: “Car Concept”, Khronos Group sample asset, CC BY 4.0</span></footer>
+</div>
+
+<div id="detail" hidden>
+ <div class="dnav gut"><button class="back" id="back">← Showroom</button><a class="logo" href="#showroom"><i></i>velmora</a><button class="pill or" data-book style="margin-left:auto">Book a drive</button></div>
+ <div class="dgrid gut">
+  <div class="dleft">
+   <div><h1 id="dName">2026 Vela S</h1><p class="note" id="dSub" style="font-size:15px;margin:8px 0 0">Electric grand tourer</p></div>
+   <div class="chips" id="dChips"></div>
+   <div><label for="trim">Trim</label><select id="trim"><option value="0">Standard · dual motor</option><option value="1">Performance · +90 kW</option><option value="2">Launch Edition · +140 kW, signature trim</option></select></div>
+   <div class="prices">
+    <div class="pc"><small>Buy from</small><b id="pBuy">₹ 68.50 L</b><small>ex-showroom, Ahmedabad</small><button class="pill dk" data-offer>Make an offer</button></div>
+    <div class="pc"><small>Rent from</small><b id="pRent">₹ 18,500</b><small>per day, fuel-free</small><button class="pill or" data-book>Book a drive</button></div>
+   </div>
+   <div class="sec"><h3>Drives</h3><div class="pkgs" id="pkgs"></div></div>
+   <div class="sec"><h3>Build it</h3>
+    <label>Paint · <span id="paintName">Pearl White</span></label><div class="opt" id="paints" style="margin:8px 0 14px"></div>
+    <label>Wheels</label><div class="seg" id="wheels" style="margin:8px 0 14px"></div>
+    <label>Interior</label><div class="seg" id="interiors" style="margin:8px 0 14px"></div>
+    <div class="total"><span>Your build</span><b id="total">₹ 68.50 L</b></div>
+   </div>
+   <div class="sec"><h3>Specifications</h3><table class="stbl" id="stbl"></table></div>
+  </div>
+  <div class="dright"><div id="dstage"><span class="hint">Drag to rotate · pinch to zoom</span></div>
+   <div class="tabs" id="tabs"></div></div>
+ </div>
+</div>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+ <form class="mbox" id="mform">
+  <h3 id="mTitle">Book a drive</h3>
+  <div class="note" id="mCar"></div>
+  <div><label for="mPkg">Drive</label><select id="mPkg"></select></div>
+  <div><label for="mName">Name</label><input id="mName" required autocomplete="name"></div>
+  <div><label for="mPhone">Phone</label><input id="mPhone" required inputmode="tel" autocomplete="tel" placeholder="98250 00000"></div>
+  <div><label for="mDate">Date</label><input id="mDate" type="date" required></div>
+  <div class="ok" id="mOk" hidden></div>
+  <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="pill gh" id="mClose" style="color:var(--ink);border-color:var(--line)">Close</button><button class="pill or" id="mSend">Request booking</button></div>
+ </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Reflector.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CARS=[
+ {id:'vela-s',name:'Vela S',paint:'Pearl White',hex:'#e6e2da',met:.25,rough:.28,range:520,acc:4.6,pow:360,buy:68.5,rent:18500},
+ {id:'vela-noir',name:'Vela S Noir',paint:'Graphite',hex:'#141518',met:.7,rough:.32,range:520,acc:4.6,pow:360,buy:71.2,rent:19500},
+ {id:'vela-rs',name:'Vela RS',paint:'Carmine Red',hex:'#7a0612',met:.55,rough:.25,range:480,acc:3.9,pow:480,buy:82.9,rent:22500},
+ {id:'vela-copper',name:'Vela RS Copper',paint:'Burnt Copper',hex:'#7e3a16',met:.8,rough:.3,range:480,acc:3.9,pow:480,buy:85.4,rent:23500},
+ {id:'vela-silver',name:'Vela Touring',paint:'Liquid Silver',hex:'#b7bbc0',met:.9,rough:.22,range:560,acc:4.9,pow:320,buy:64.9,rent:17000},
+ {id:'vela-midnight',name:'Vela Signature',paint:'Midnight Blue',hex:'#0f1c42',met:.75,rough:.28,range:500,acc:3.6,pow:520,buy:96.0,rent:26500},
+];
+const PKGS=[['City day','10 hours · 250 km',18500],['Weekend escape','2 days · 900 km',45000],['Wedding drive','8 hours · decorated, chauffeur',32000],['Airport transfer','One way · chauffeur',6500]];
+const TRIMS=[0,8.4,19.9]; const WHEELS=[['21" Aero',0],['22" Forged',1.2]]; const INTS=[['Graphite',0],['Pearl',0.6],['Carmine',0.9]];
+const fmtL=v=>'₹ '+v.toFixed(2)+' L', fmtR=v=>'₹ '+v.toLocaleString('en-IN');
+let sel=0, build={paint:0,wheel:0,int:0,trim:0,pkg:0}, view='showroom';
+
+// ---------- renderer ----------
+const R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,1.75)); R.outputEncoding=THREE.sRGBEncoding; R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.05;
+const pm=new THREE.PMREMGenerator(R); const ENV=pm.fromScene(new THREE.RoomEnvironment(),0.04).texture;
+const es=new THREE.Scene(); es.add(new THREE.Mesh(new THREE.BoxGeometry(40,20,40),new THREE.MeshBasicMaterial({color:'#0c1736',side:THREE.BackSide})));
+[[0,9,0,30,.6,'#ffffff',3],[0,9,6,30,.6,'#ffffff',3],[0,9,-6,30,.6,'#ffffff',3],[-14,4,0,.6,12,'#9fb4ff',1.5],[14,4,0,.6,12,'#9fb4ff',1.5],[0,3,-19,30,4,'#1c3a85',1]].forEach(([x,y,z,w,h,c,k])=>{
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.DoubleSide})); m.position.set(x,y,z); m.lookAt(0,0,0); es.add(m); });
+const ENV_SHOW=pm.fromScene(es,0.02).texture;
+// ---------- showroom scene ----------
+const S=new THREE.Scene(); S.background=new THREE.Color('#0a1530'); S.fog=new THREE.Fog('#0a1530',26,60); S.environment=ENV_SHOW;
+const cam=new THREE.PerspectiveCamera(32,1,.1,120);
+S.add(new THREE.HemisphereLight('#7f93c9','#05070d',.55));
+const BAY=3.1, X0=-BAY*2.5;
+// wall with backlit wordmark
+const wc=document.createElement('canvas'); wc.width=2048; wc.height=640; const w=wc.getContext('2d');
+let g=w.createLinearGradient(0,0,0,640); g.addColorStop(0,'#16306e'); g.addColorStop(1,'#0b1738'); w.fillStyle=g; w.fillRect(0,0,2048,640);
+for(let i=0;i<2048;i+=64){w.fillStyle='rgba(255,255,255,.025)';w.fillRect(i,0,2,640);}
+w.font='800 92px Manrope, Inter, sans-serif'; w.textAlign='center'; w.shadowColor='rgba(200,220,255,.75)'; w.shadowBlur=30; w.fillStyle='#e8eefc'; w.fillText('velmora',1024,326);
+w.shadowBlur=24; w.shadowColor='rgba(243,154,43,.9)'; w.fillStyle='#f39a2b'; w.fillRect(924,350,200,7);
+const wallTex=new THREE.CanvasTexture(wc); wallTex.encoding=THREE.sRGBEncoding;
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(46,14.4),new THREE.MeshBasicMaterial({map:wallTex,fog:false})); wall.position.set(0,5.0,-9); S.add(wall);
+// mirror floor + dark glaze
+const mirror=new THREE.Reflector(new THREE.PlaneGeometry(60,40),{textureWidth:1024,textureHeight:1024,color:0x6b7080});
+mirror.rotation.x=-Math.PI/2; S.add(mirror);
+const glaze=new THREE.Mesh(new THREE.PlaneGeometry(60,40),new THREE.MeshStandardMaterial({color:'#05070c',transparent:true,opacity:.72,roughness:.6,metalness:0}));
+glaze.rotation.x=-Math.PI/2; glaze.position.y=.005; S.add(glaze);
+// bay lines
+const lineM=new THREE.MeshBasicMaterial({color:'#e9edf5'});
+for(let i=0;i<=6;i++){ const l=new THREE.Mesh(new THREE.PlaneGeometry(.07,6.2),lineM); l.rotation.x=-Math.PI/2; l.position.set(X0-BAY/2+i*BAY,.012,-1.2); S.add(l); }
+const front=new THREE.Mesh(new THREE.PlaneGeometry(BAY*6,.07),lineM); front.rotation.x=-Math.PI/2; front.position.set(0,.012,1.9); S.add(front);
+// hex LED ceiling
+const hexM=new THREE.MeshBasicMaterial({color:new THREE.Color('#dfe8ff').multiplyScalar(1.6)}); const hexG=new THREE.BoxGeometry(1,.05,.06); const HR=1.05;
+const hexes=new THREE.InstancedMesh(hexG,hexM,1400); let hn=0; const dm=new THREE.Object3D();
+for(let r=-3;r<=8;r++) for(let c=-14;c<=14;c++){ const cx=c*HR*1.732+(r%2?HR*.866:0), cz=-r*HR*1.5+3;
+  for(let k=0;k<3;k++){ const a=Math.PI/6+k*Math.PI/3, mx=cx+Math.cos(a)*HR*.866, mz=cz+Math.sin(a)*HR*.866;
+   if(hn>=1400) break; dm.position.set(mx,6.2,mz); dm.rotation.set(0,-a+Math.PI/2,0); dm.scale.set(HR*.98,1,1); dm.updateMatrix(); hexes.setMatrixAt(hn++,dm.matrix);} }
+hexes.count=hn; S.add(hexes);
+// per-bay spotlights
+const spots=[]; for(let i=0;i<6;i++){ const s=new THREE.SpotLight('#fff4e6',0,14,.55,.6,1.4); s.position.set(X0+i*BAY,6,1); s.target.position.set(X0+i*BAY,0,-1); S.add(s,s.target); spots.push(s); }
+const key=new THREE.DirectionalLight('#c9d6ff',.8); key.position.set(-4,8,6); S.add(key);
+
+// ---------- studio scene (detail) ----------
+const D=new THREE.Scene(); D.environment=ENV; D.background=new THREE.Color('#ece5d9');
+const dcam=new THREE.PerspectiveCamera(30,1,.1,60); dcam.position.set(6.2,2.1,6.6);
+D.add(new THREE.HemisphereLight('#ffffff','#d8cdbd',.7)); const dk=new THREE.DirectionalLight('#fff8ee',1.6); dk.position.set(3,8,4); D.add(dk);
+const sc=document.createElement('canvas'); sc.width=sc.height=256; const s2=sc.getContext('2d'); g=s2.createRadialGradient(128,128,10,128,128,128); g.addColorStop(0,'rgba(40,30,20,.55)'); g.addColorStop(.6,'rgba(40,30,20,.18)'); g.addColorStop(1,'rgba(40,30,20,0)'); s2.fillStyle=g; s2.fillRect(0,0,256,256);
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false})); shadow.rotation.x=-Math.PI/2; shadow.position.y=.005; D.add(shadow);
+let ctrl=null;
+
+// ---------- model ----------
+const plateC=document.createElement('canvas'); plateC.width=512; plateC.height=128; const pc=plateC.getContext('2d');
+pc.fillStyle='#f4f4f0'; pc.fillRect(0,0,512,128); pc.strokeStyle='#15171c'; pc.lineWidth=6; pc.strokeRect(6,6,500,116); pc.fillStyle='#15171c'; pc.font='800 72px Manrope, Inter, sans-serif'; pc.textAlign='center'; pc.fillText('GJ01 VM 26',256,90);
+const plateTex=new THREE.CanvasTexture(plateC); plateTex.encoding=THREE.sRGBEncoding; plateTex.flipY=false;
+const showCars=[]; let studioCar=null, paintMats=[], intMats=[], rimMats=[];
+const HIDE_SHOW=/^(Interior|Engine|Axles|BodyUnderside|BodyHoodInterior|BodyHoodUnder)/;
+function prep(root,full){ const paints=[],ints=[],rims=[];
+  root.traverse(o=>{ if(!o.isMesh) return; const n=o.name||'';
+    if(n==='InteriorSteeringEmblem'){o.visible=false;return;}
+    if(!full && HIDE_SHOW.test(n)){o.visible=false;return;}
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    o.material=mats.map(m=>{ const mn=m.name||''; let c=m;
+      if(/^Paint/.test(mn)){ c=m.clone(); paints.push(c); }
+      else if(/^Interior 3/.test(mn)&&full){ c=m.clone(); ints.push(c); }
+      else if(/^Rim/.test(mn)&&full){ c=m.clone(); rims.push(c); }
+      else if(mn==='License'){ c=new THREE.MeshStandardMaterial({map:plateTex,roughness:.4}); }
+      else if(mn==='Glass'&&m.transmission){ c=m.clone(); c.transmission=0; c.transparent=true; c.opacity=.38; c.color=new THREE.Color('#1b2230'); c.roughness=.02; c.metalness=0; }
+      return c; });
+    if(o.material.length===1) o.material=o.material[0];
+  });
+  return {paints,ints,rims}; }
+function setPaint(mats,car){ mats.forEach(m=>{ m.color.set(car.hex).convertSRGBToLinear().convertLinearToSRGB(); m.metalness=car.met*.35; m.roughness=.14; m.envMapIntensity=.55; if('iridescence' in m) m.iridescence=0; if('sheen' in m) m.sheen=0; if('specularIntensity' in m) m.specularIntensity=.6; if('clearcoat' in m){m.clearcoat=1; m.clearcoatRoughness=.03;} m.map=null; m.needsUpdate=true; }); }
+const loader=new THREE.GLTFLoader();
+loader.load('assets/car.glb',gl=>{
+  const base=gl.scene; let logoImg=null;
+  base.traverse(o=>{ if(o.isMesh){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m.name==='License'&&m.map) logoImg=m.map.image; }); } });
+  base.traverse(o=>{ if(!o.isMesh) return; (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
+    if(m.emissiveMap&&m.emissiveMap.image===logoImg){ m.emissiveMap=null; m.emissive.set(0x000000); }
+    if(m.name==='Tireside'){ m.map=null; m.color.set('#1d1d1f'); }
+    if(m.name==='Dashboard'&&m.emissiveMap){ const im=m.emissiveMap.image, dc=document.createElement('canvas'); dc.width=im.width; dc.height=im.height; const x=dc.getContext('2d');
+      x.fillStyle='#000'; x.fillRect(0,0,dc.width,dc.height); x.drawImage(im,0,dc.height*.5,dc.width,dc.height*.5,0,dc.height*.5,dc.width,dc.height*.5);
+      x.fillStyle='#fff'; x.font=`800 ${dc.height*.2}px Manrope, Inter, sans-serif`; x.textAlign='center'; x.fillText('velmora',dc.width/2,dc.height*.32);
+      x.fillStyle='#f39a2b'; x.fillRect(dc.width*.42,dc.height*.37,dc.width*.16,dc.height*.018);
+      const t=new THREE.CanvasTexture(dc); t.flipY=m.emissiveMap.flipY; t.encoding=m.emissiveMap.encoding; m.emissiveMap=t; m.needsUpdate=true; }
+  }); });
+  const box=new THREE.Box3().setFromObject(base); const size=box.getSize(new THREE.Vector3());
+  const sc=4.6/Math.max(size.x,size.z); base.scale.setScalar(sc); box.setFromObject(base); const ctr=box.getCenter(new THREE.Vector3());
+  base.position.set(-ctr.x,-box.min.y,-ctr.z); const len=box.getSize(new THREE.Vector3()); const longX=len.x>len.z;
+  const wrapBase=new THREE.Group(); wrapBase.add(base); if(longX) wrapBase.rotation.y=-Math.PI/2;
+  CARS.forEach((car,i)=>{ const c=wrapBase.clone(true); const {paints}=prep(c,false); setPaint(paints,car);
+    c.position.set(X0+i*BAY,0,-1.3); S.add(c); showCars.push({obj:c,paints}); });
+  studioCar=wrapBase.clone(true); const r=prep(studioCar,true); paintMats=r.paints; intMats=r.ints; rimMats=r.rims; D.add(studioCar);
+  shadow.scale.set(2.6,5.4,1);
+  $('load').style.opacity=0; setTimeout(()=>$('load').hidden=true,600); route();
+},x=>{ const p=x.total?x.loaded/x.total:Math.min(.95,x.loaded/8.6e6); $('lp').textContent=(x.loaded/1e6).toFixed(1)+' / '+(x.total?(x.total/1e6).toFixed(1):'8.5')+' MB'; $('lb').style.width=(p*100)+'%'; },
+e=>{ $('lp').textContent='Could not load the 3D car. Please refresh.'; });
+
+// ---------- showroom UI ----------
+$('dots').innerHTML=CARS.map((c,i)=>`<button aria-label="${c.name}"></button>`).join('');
+const dots=[...$('dots').children]; dots.forEach((d,i)=>d.onclick=()=>pick(i));
+function pick(i){ sel=(i+CARS.length)%CARS.length; const c=CARS[sel];
+  $('cName').textContent=c.name; $('cSub').textContent=c.paint+' · Electric grand tourer'; $('cRange').textContent=c.range+' km'; $('cAcc').textContent=c.acc+' s'; $('cPow').textContent=c.pow+' kW';
+  $('cPrice').innerHTML=fmtL(c.buy)+'<small>or '+fmtR(c.rent)+' / day</small>'; dots.forEach((d,k)=>d.classList.toggle('on',k===sel)); }
+$('prev').onclick=()=>pick(sel-1); $('next').onclick=()=>pick(sel+1);
+$('open').onclick=()=>{ location.hash='car-'+CARS[sel].id; };
+const ray=new THREE.Raycaster(), mp=new THREE.Vector2();
+function hit(ev){ const r=R.domElement.getBoundingClientRect(); mp.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1); ray.setFromCamera(mp,cam);
+  for(let i=0;i<showCars.length;i++){ if(ray.intersectObject(showCars[i].obj,true).length) return i; } return -1; }
+let down=null;
+function onMove(ev){ if(view!=='showroom'||ev.pointerType!=='mouse') return; const i=hit(ev); R.domElement.style.cursor=i>=0?'pointer':'default'; if(i>=0&&i!==sel) pick(i); }
+function onDown(ev){ down={x:ev.clientX,y:ev.clientY,t:performance.now()}; }
+function onUp(ev){ if(view!=='showroom'||!down) return; const dx=ev.clientX-down.x, dy=ev.clientY-down.y;
+  if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)) pick(sel+(dx<0?1:-1));
+  else if(Math.abs(dx)<8&&Math.abs(dy)<8){ const i=hit(ev); if(i>=0){ if(i===sel) location.hash='car-'+CARS[i].id; else pick(i);} } down=null; }
+R.domElement.addEventListener('pointermove',onMove); R.domElement.addEventListener('pointerdown',onDown); R.domElement.addEventListener('pointerup',onUp);
+addEventListener('keydown',e=>{ if(view!=='showroom'||!$('modal').hidden) return; if(e.key==='ArrowLeft') pick(sel-1); if(e.key==='ArrowRight') pick(sel+1); });
+
+// ---------- detail UI ----------
+$('pkgs').innerHTML=PKGS.map((p,i)=>`<button class="pk" data-i="${i}"><small>${p[1]}</small><b>${p[0]}</b><em>${fmtR(p[2])}</em></button>`).join('');
+$('pkgs').onclick=e=>{ const b=e.target.closest('.pk'); if(!b) return; build.pkg=+b.dataset.i; drawDetail(); openModal(); };
+$('paints').innerHTML=CARS.map((c,i)=>`<button class="sw" data-i="${i}" aria-label="${c.paint}" style="background:${c.hex}"></button>`).join('');
+$('paints').onclick=e=>{ const b=e.target.closest('.sw'); if(!b) return; build.paint=+b.dataset.i; drawDetail(); };
+$('wheels').innerHTML=WHEELS.map((w,i)=>`<button data-i="${i}">${w[0]}${w[1]?' · +'+fmtL(w[1]):''}</button>`).join('');
+$('wheels').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; build.wheel=+b.dataset.i; drawDetail(); };
+$('interiors').innerHTML=INTS.map((w,i)=>`<button data-i="${i}">${w[0]}${w[1]?' · +'+fmtL(w[1]):''}</button>`).join('');
+$('interiors').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; build.int=+b.dataset.i; drawDetail(); };
+$('trim').onchange=e=>{ build.trim=+e.target.value; drawDetail(); };
+const VIEWS=[['360°',null],['Front',[0,1.3,7.6]],['Side',[8.2,1.2,0]],['Rear',[-1.2,1.6,-7.8]],['Top',[0.01,9.5,0.4]]];
+$('tabs').innerHTML=VIEWS.map((v,i)=>`<button class="tab${i?'':' on'}" data-i="${i}">${v[0]}</button>`).join('');
+let camGoal=null;
+$('tabs').onclick=e=>{ const b=e.target.closest('.tab'); if(!b) return; [...$('tabs').children].forEach(t=>t.classList.toggle('on',t===b));
+  const v=VIEWS[+b.dataset.i][1]; if(ctrl){ ctrl.autoRotate=!v; camGoal=v?new THREE.Vector3(...v):new THREE.Vector3(6.2,2.1,6.6); } };
+const INT_HEX=['#2a2b2f','#d8d2c6','#7a1424'], RIM_HEX=['#9aa0a8','#2a2c30'];
+function drawDetail(){ const car=CARS[sel], paint=CARS[build.paint];
+  $('dName').textContent='2026 '+car.name; $('dSub').textContent='Electric grand tourer · '+paint.paint+' · '+INTS[build.int][0]+' cabin';
+  $('dChips').innerHTML=['2026','Electric','AWD','4 seats',car.range+' km range'].map(s=>`<span>${s}</span>`).join('');
+  $('trim').value=build.trim; const buy=car.buy+TRIMS[build.trim];
+  $('pBuy').textContent=fmtL(buy); $('pRent').textContent=fmtR(car.rent);
+  $('paintName').textContent=paint.paint;
+  [...$('paints').children].forEach((b,i)=>b.classList.toggle('on',i===build.paint));
+  [...$('wheels').children].forEach((b,i)=>b.classList.toggle('on',i===build.wheel));
+  [...$('interiors').children].forEach((b,i)=>b.classList.toggle('on',i===build.int));
+  [...$('pkgs').children].forEach((b,i)=>b.classList.toggle('on',i===build.pkg));
+  $('total').textContent=fmtL(buy+WHEELS[build.wheel][1]+INTS[build.int][1]+(build.paint!==sel?0.45:0));
+  const pw=car.pow+[0,90,140][build.trim], ac=Math.max(3.1,car.acc-[0,.5,.8][build.trim]);
+  $('stbl').innerHTML=[['Range (WLTP)',car.range-[0,25,40][build.trim]+' km'],['0–100 km/h',ac.toFixed(1)+' s'],['Power',pw+' kW'],['Battery','98 kWh'],['Fast charge 10–80%','22 min'],['Boot','480 L'],['Warranty','8 yr battery']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  if(paintMats.length){ setPaint(paintMats,paint); intMats.forEach(m=>{m.color.set(INT_HEX[build.int]); m.map=null; m.needsUpdate=true;}); rimMats.forEach(m=>{m.color.set(RIM_HEX[build.wheel]);}); }
+}
+// ---------- modal ----------
+$('mPkg').innerHTML=PKGS.map((p,i)=>`<option value="${i}">${p[0]} · ${fmtR(p[2])}</option>`).join('');
+let mode='book';
+function openModal(m='book'){ mode=m; $('mTitle').textContent=m==='offer'?'Make an offer':'Book a drive'; $('mCar').textContent='2026 '+CARS[sel].name+' · '+CARS[build.paint].paint;
+  $('mPkg').parentElement.hidden=m==='offer'; $('mPkg').value=build.pkg; $('mOk').hidden=true; $('mSend').hidden=false;
+  const d=new Date(); d.setDate(d.getDate()+3); $('mDate').value=d.toISOString().slice(0,10); $('modal').hidden=false; $('mName').focus(); }
+document.addEventListener('click',e=>{ if(e.target.closest('[data-book]')) openModal('book'); if(e.target.closest('[data-offer]')) openModal('offer'); });
+$('mClose').onclick=()=>$('modal').hidden=true; $('modal').onclick=e=>{ if(e.target===$('modal')) $('modal').hidden=true; };
+addEventListener('keydown',e=>{ if(e.key==='Escape') $('modal').hidden=true; });
+$('mform').onsubmit=e=>{ e.preventDefault(); const what=mode==='offer'?'Offer request':PKGS[$('mPkg').value][0];
+  $('mOk').textContent=`${what} for the ${CARS[sel].name} on ${new Date($('mDate').value).toLocaleDateString('en-IN',{day:'numeric',month:'short'})} is ready, ${$('mName').value}. On the live site this goes to the showroom team, who call you on ${$('mPhone').value}.`;
+  $('mOk').hidden=false; $('mSend').hidden=true; };
+$('back').onclick=()=>{ location.hash='showroom'; };
+
+// ---------- routing ----------
+function route(){ const m=location.hash.match(/^#car-([a-z-]+)$/); const i=m?CARS.findIndex(c=>c.id===m[1]):-1;
+  if(i>=0){ sel=i; build={paint:i,wheel:0,int:0,trim:0,pkg:build.pkg}; view='detail'; $('showroom').hidden=true; $('detail').hidden=false; $('dstage').appendChild(R.domElement);
+    if(!ctrl){ ctrl=new THREE.OrbitControls(dcam,R.domElement); ctrl.enableDamping=true; ctrl.enablePan=false; ctrl.minDistance=5; ctrl.maxDistance=13; ctrl.maxPolarAngle=Math.PI*.49; ctrl.target.set(0,.65,0); ctrl.autoRotate=true; ctrl.autoRotateSpeed=1.2;
+      ctrl.addEventListener('start',()=>{ctrl.autoRotate=false; camGoal=null;}); }
+    drawDetail(); scrollTo(0,0); }
+  else { view='showroom'; $('detail').hidden=true; $('showroom').hidden=false; $('stage').appendChild(R.domElement); pick(sel); }
+  resize(); }
+addEventListener('hashchange',route);
+function resize(){ const el=view==='detail'?$('dstage'):$('stage'); const w=el.clientWidth||innerWidth, h=el.clientHeight||innerHeight; R.setSize(w,h,false);
+  const c=view==='detail'?dcam:cam; c.aspect=w/h; c.updateProjectionMatrix(); }
+const ro=new ResizeObserver(resize); ro.observe($('stage')); ro.observe($('dstage'));
+$('stage').appendChild(R.domElement); pick(0); resize();
+
+// ---------- loop ----------
+let camX=X0, t0=performance.now(), mx=0, my=0;
+addEventListener('pointermove',e=>{ mx=e.clientX/innerWidth-.5; my=e.clientY/innerHeight-.5; });
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(now){ requestAnimationFrame(loop); const t=(now-t0)/1000;
+  if(view==='showroom'){ const asp=cam.aspect; const tx=X0+sel*BAY; camX+=(tx*(asp>1.2?.55:1)-camX)*.06;
+    const dist=asp>1.2?13.5:asp>.8?11:9.2; const sw=reduce?0:Math.sin(t*.25)*.35;
+    cam.position.set(camX+mx*.8+sw,1.75-my*.4,dist); cam.lookAt(camX*.92,1.35,-1.6);
+    spots.forEach((s,i)=>{ s.intensity+=((i===sel?26:7)-s.intensity)*.08; });
+    showCars.forEach((c,i)=>{ const gy=i===sel&&!reduce?Math.sin(t*1.4)*.0:0; c.obj.rotation.y+=(((i===sel)?.18:0)-c.obj.rotation.y)*.05; });
+    R.render(S,cam); }
+  else if(ctrl){ if(camGoal){ dcam.position.lerp(camGoal,.08); if(dcam.position.distanceTo(camGoal)<.02) camGoal=null; } ctrl.update(); R.render(D,dcam); }
+}
+requestAnimationFrame(loop);
+}
+</script>
