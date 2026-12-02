@@ -1,907 +1,630 @@
-/* Prime Growth 360 CRM — user interface.
- * Hash-based router + views. No frameworks, no build step. */
-(function () {
+/* Prime Growth 360 — app shell: lock screen, encrypted persistence, router and actions. */
+(function (root) {
   'use strict';
-  var U = CRM.utils;
-  var S = CRM.store;
-  var esc = U.escapeHtml;
+  var U = root.CRM.utils;
+  var S = root.CRM.store;
+  var SEC = root.CRM.secure;
+  var SH = root.CRM.sheets;
+  var ui = root.CRM.ui;
+  var F = root.CRM.forms;
+  var V = root.CRM.views;
+  var FX = root.CRM.fx;
+  var esc = ui.esc, icon = ui.icon;
+  var doc = root.document;
+  var state = V.state;
 
-  var view = document.getElementById('view');
-  var modalRoot = document.getElementById('modal-root');
-  var state = { customerSearch: '', customerType: 'All', taskFilter: 'Open', invoiceFilter: 'All', productSearch: '' };
+  var VAULT_KEY = 'pg360-vault';
+  var LEGACY_KEY = 'pg360-crm-v1';
+  var view = doc.getElementById('view');
 
-  /* ---------- helpers ---------- */
+  /* ---------- local storage (never holds readable business data) ---------- */
+  var storageOK = true;
+  function lsGet(k) { try { return root.localStorage.getItem(k); } catch (e) { storageOK = false; return null; } }
+  function lsSet(k, v) { try { root.localStorage.setItem(k, v); return true; } catch (e) { storageOK = false; return false; } }
+  function lsDel(k) { try { root.localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+  function readVault() { var raw = lsGet(VAULT_KEY); try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
 
-  function money(n) { return U.formatMoney(n, S.settings().currency); }
-  function isWon(stage) { return /won|booking|purchase order/i.test(stage || '') && !/lost/i.test(stage || ''); }
-  function isLost(stage) { return /lost/i.test(stage || ''); }
-  function isOpenDeal(d) { return !isWon(d.stage) && !isLost(d.stage); }
-  function $(sel, ctx) { return (ctx || document).querySelector(sel); }
-  function $all(sel, ctx) { return Array.prototype.slice.call((ctx || document).querySelectorAll(sel)); }
+  var session = null;
+  var saveTimer = null;
+  var saving = Promise.resolve();
 
-  function invoiceStatus(inv) {
-    if (inv.status === 'Sent' && U.isOverdue(inv.dueDate)) return 'Overdue';
-    return inv.status || 'Draft';
+  function persist() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 150);
+    scheduleSync();
   }
-  function invoiceTotal(inv) { return U.invoiceTotals(inv.items, inv.taxRate, inv.discount).total; }
-
-  function badge(text, kind) {
-    return '<span class="badge badge-' + esc(kind || String(text).toLowerCase().replace(/[^a-z]+/g, '-')) + '">' + esc(text) + '</span>';
+  function flush() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (!session || !S.ready()) return saving;
+    var snap = S.snapshot();
+    var sess = session;
+    saving = saving.then(function () { return SEC.seal(sess, snap); }).then(function (vault) {
+      if (!lsSet(VAULT_KEY, JSON.stringify(vault)) && storageOK) ui.toast('Could not save: storage is full. Download a backup.', 'bad');
+    }).catch(function (e) { console.error(e); ui.toast('Could not save your changes', 'bad'); });
+    return saving;
   }
+  S.setPersist(persist);
 
-  function customerOptions(includeBlank) {
-    var opts = S.list('customers')
-      .sort(function (a, b) { return a.name.localeCompare(b.name); })
-      .map(function (c) { return { value: c.id, label: c.name + (c.company ? ' — ' + c.company : '') }; });
-    return includeBlank ? [{ value: '', label: '— None —' }].concat(opts) : opts;
+  /* ---------- theme & privacy ---------- */
+  function theme() { return lsGet('pg360-theme') || 'auto'; }
+  function applyTheme(t) {
+    if (t === 'light' || t === 'dark') doc.documentElement.setAttribute('data-theme', t);
+    else if (lsGet('pg360-theme')) doc.documentElement.removeAttribute('data-theme');
   }
+  applyTheme(theme());
+  if (lsGet('pg360-privacy') === '1') doc.body.classList.add('privacy');
 
-  function contactLinks(c) {
-    var out = [];
-    if (c.phone) {
-      out.push('<a class="icon-link" href="tel:' + esc(c.phone) + '" title="Call">📞</a>');
-      var wa = U.waPhone(c.phone, S.settings().countryCode);
-      if (wa) out.push('<a class="icon-link" target="_blank" rel="noopener" href="https://wa.me/' + wa + '" title="WhatsApp">💬</a>');
-    }
-    if (c.email) out.push('<a class="icon-link" href="mailto:' + esc(c.email) + '" title="Email">✉️</a>');
-    return out.join('');
-  }
+  /* ---------- lock screen ---------- */
+  var failed = 0, waitUntil = 0;
 
-  function toast(msg) {
-    var el = document.createElement('div');
-    el.className = 'toast';
-    el.textContent = msg;
-    document.body.appendChild(el);
-    setTimeout(function () { el.classList.add('show'); }, 10);
-    setTimeout(function () { el.classList.remove('show'); setTimeout(function () { el.remove(); }, 300); }, 2400);
-  }
+  function showLock(mode, legacyData) {
+    doc.body.classList.add('locked');
+    var old = doc.getElementById('lock');
+    if (old) old.remove();
+    var el = doc.createElement('div');
+    el.id = 'lock';
+    var create = mode === 'create';
+    el.innerHTML = '<canvas id="orb" aria-hidden="true"></canvas><div class="lock-card">' +
+      '<div class="brand brand-lg"><span class="logo">' + logoSvg() + '</span><span><b>Prime Growth 360</b><small>Private business cockpit</small></span></div>' +
+      '<h1>' + (create ? 'Create your passcode' : 'Welcome back') + '</h1>' +
+      '<p class="lock-sub">' + (create ? 'Your passcode encrypts every customer, payment and invoice on this device. Only you can open it.' : 'Enter your passcode to unlock your data.') + '</p>' +
+      '<form id="lock-form" autocomplete="off" novalidate>' +
+      '<label class="field"><span>Passcode</span><input id="lock-pass" type="password" autocomplete="' + (create ? 'new-password' : 'current-password') + '" required autofocus></label>' +
+      (create ? '<label class="field"><span>Repeat passcode</span><input id="lock-pass2" type="password" autocomplete="new-password" required></label>' +
+        '<label class="field-check"><input type="checkbox" id="lock-ack" required> <span>I understand that if I forget it, my data cannot be recovered.</span></label>' : '') +
+      '<p class="lock-error" id="lock-error" role="alert"></p>' +
+      '<button class="btn btn-primary btn-lg" type="submit" id="lock-go">' + icon(create ? 'shield' : 'lock') + (create ? 'Encrypt & start' : 'Unlock') + '</button></form>' +
+      (create ? '' : '<button class="btn-link" id="lock-forgot">Forgot passcode?</button>') +
+      (legacyData ? '<p class="lock-note">Your existing data will be moved into the encrypted vault.</p>' : '') +
+      (!storageOK ? '<p class="lock-note">This browser blocks storage here, so data lasts only until you close this page.</p>' : '') +
+      '<ul class="lock-facts"><li>' + icon('shield') + 'AES-256 encryption</li><li>' + icon('lock') + 'Auto-locks when idle</li><li>' + icon('cloud') + 'No server, no tracking</li></ul>' +
+      '</div>';
+    doc.body.appendChild(el);
+    FX.orb(doc.getElementById('orb'));
+    var form = doc.getElementById('lock-form');
+    var err = doc.getElementById('lock-error');
+    var btn = doc.getElementById('lock-go');
+    doc.getElementById('lock-pass').focus();
 
-  function download(filename, text, type) {
-    var blob = new Blob([text], { type: type || 'text/plain' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  }
-
-  function pickFile(accept, cb) {
-    var input = document.createElement('input');
-    input.type = 'file';
-    input.accept = accept;
-    input.onchange = function () {
-      var f = input.files[0];
-      if (!f) return;
-      var r = new FileReader();
-      r.onload = function () { cb(String(r.result)); };
-      r.readAsText(f);
-    };
-    input.click();
-  }
-
-  function emptyState(icon, title, text, actionHtml) {
-    return '<div class="empty"><div class="empty-icon">' + icon + '</div><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p>' + (actionHtml || '') + '</div>';
-  }
-
-  /* ---------- modal + generic form ---------- */
-
-  function closeModal() { modalRoot.innerHTML = ''; document.body.classList.remove('modal-open'); }
-
-  function openModal(title, bodyHtml, wide) {
-    modalRoot.innerHTML =
-      '<div class="modal-backdrop" data-action="close-modal"></div>' +
-      '<div class="modal' + (wide ? ' modal-wide' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
-      '<div class="modal-head"><h2>' + esc(title) + '</h2><button class="btn-icon" data-action="close-modal" aria-label="Close">✕</button></div>' +
-      '<div class="modal-body">' + bodyHtml + '</div></div>';
-    document.body.classList.add('modal-open');
-    var first = $('.modal input, .modal select, .modal textarea', modalRoot);
-    if (first) first.focus();
-  }
-
-  function fieldHtml(f, value) {
-    var id = 'f-' + f.name;
-    var req = f.required ? ' required' : '';
-    var v = value == null ? (f.default == null ? '' : f.default) : value;
-    var input;
-    if (f.type === 'select') {
-      input = '<select id="' + id + '" name="' + f.name + '"' + req + '>' +
-        f.options.map(function (o) {
-          var ov = typeof o === 'object' ? o.value : o;
-          var ol = typeof o === 'object' ? o.label : o;
-          return '<option value="' + esc(ov) + '"' + (String(ov) === String(v) ? ' selected' : '') + '>' + esc(ol) + '</option>';
-        }).join('') + '</select>';
-    } else if (f.type === 'textarea') {
-      input = '<textarea id="' + id + '" name="' + f.name + '" rows="' + (f.rows || 3) + '"' + req + '>' + esc(v) + '</textarea>';
-    } else if (f.type === 'checkbox') {
-      return '<label class="field field-check' + (f.full ? ' full' : '') + '"><input type="checkbox" name="' + f.name + '"' + (v ? ' checked' : '') + '> ' + esc(f.label) + '</label>';
-    } else {
-      input = '<input id="' + id + '" type="' + (f.type || 'text') + '" name="' + f.name + '" value="' + esc(v) + '"' + req +
-        (f.type === 'number' ? ' step="' + (f.step || 'any') + '" min="' + (f.min == null ? '' : f.min) + '"' : '') +
-        (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '') + '>';
-    }
-    return '<div class="field' + (f.full ? ' full' : '') + '"><label for="' + id + '">' + esc(f.label) + (f.required ? ' *' : '') + '</label>' + input + (f.hint ? '<small>' + esc(f.hint) + '</small>' : '') + '</div>';
-  }
-
-  function readForm(form, fields) {
-    var out = {};
-    fields.forEach(function (f) {
-      var el = form.elements[f.name];
-      if (!el) return;
-      if (f.type === 'checkbox') out[f.name] = el.checked;
-      else if (f.type === 'number') out[f.name] = el.value === '' ? '' : Number(el.value);
-      else out[f.name] = el.value.trim();
-    });
-    return out;
-  }
-
-  /** Opens a modal with a form built from a field spec. */
-  function openForm(opts) {
-    var values = opts.values || {};
-    var html = '<form class="form-grid" id="modal-form" novalidate>' +
-      opts.fields.map(function (f) { return fieldHtml(f, values[f.name]); }).join('') +
-      '<div class="form-actions full">' +
-      (opts.onDelete ? '<button type="button" class="btn btn-danger" id="form-delete">Delete</button>' : '') +
-      '<span class="spacer"></span><button type="button" class="btn" data-action="close-modal">Cancel</button>' +
-      '<button type="submit" class="btn btn-primary">' + esc(opts.submitLabel || 'Save') + '</button></div></form>';
-    openModal(opts.title, html, opts.wide);
-    var form = $('#modal-form');
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var missing = opts.fields.filter(function (f) { return f.required && !String(form.elements[f.name].value).trim(); });
-      if (missing.length) {
-        form.elements[missing[0].name].focus();
-        toast('Please fill: ' + missing.map(function (f) { return f.label; }).join(', '));
+      var pass = doc.getElementById('lock-pass').value;
+      err.textContent = '';
+      if (create) {
+        var bad = SEC.checkPasscode(pass);
+        if (bad) { err.textContent = bad; return; }
+        if (pass !== doc.getElementById('lock-pass2').value) { err.textContent = 'The two passcodes do not match.'; return; }
+        if (!doc.getElementById('lock-ack').checked) { err.textContent = 'Please tick the box to confirm.'; return; }
+        busy(true);
+        SEC.createSession(pass).then(function (sess) {
+          session = sess;
+          S.init(legacyData || null);
+          return flush().then(function () { if (legacyData && readVault()) lsDel(LEGACY_KEY); });
+        }).then(enterApp).catch(function (x) { busy(false); err.textContent = 'Could not set up encryption: ' + x.message; });
         return;
       }
-      opts.onSubmit(readForm(form, opts.fields));
-      closeModal();
-      render();
-    });
-    if (opts.onDelete) {
-      $('#form-delete').addEventListener('click', function () {
-        if (confirm('Delete this record? This cannot be undone.')) {
-          opts.onDelete();
-          closeModal();
-          render();
-        }
+      if (Date.now() < waitUntil) { err.textContent = 'Too many tries. Wait ' + Math.ceil((waitUntil - Date.now()) / 1000) + ' seconds.'; return; }
+      busy(true);
+      SEC.open(readVault(), pass).then(function (res) {
+        failed = 0;
+        session = res.session;
+        S.init(res.data);
+        enterApp();
+      }).catch(function (x) {
+        busy(false);
+        failed++;
+        if (failed >= 5) { waitUntil = Date.now() + Math.min(300, 15 * Math.pow(2, failed - 5)) * 1000; }
+        err.textContent = x.code === 'BAD_PASSCODE' ? 'Wrong passcode.' + (failed >= 3 ? ' ' + failed + ' failed tries.' : '') : x.message;
+        var input = doc.getElementById('lock-pass'); input.select();
+        el.querySelector('.lock-card').classList.remove('shake'); void el.offsetWidth; el.querySelector('.lock-card').classList.add('shake');
       });
-    }
-  }
-
-  /* ---------- entity forms ---------- */
-
-  var CUSTOMER_TYPES = ['Lead', 'Customer', 'Vendor', 'Partner'];
-  var SOURCES = ['Walk-in', 'Referral', 'Website', 'WhatsApp', 'Instagram', 'Facebook', 'Google', 'IndiaMART', 'JustDial', 'Trade Fair', 'Cold Call', 'Other'];
-
-  function editCustomer(id, after) {
-    var c = id ? S.get('customers', id) : null;
-    openForm({
-      title: c ? 'Edit contact' : 'Add contact',
-      values: c || { type: 'Lead', source: 'Walk-in' },
-      fields: [
-        { name: 'name', label: 'Full name', required: true },
-        { name: 'company', label: 'Company / Business' },
-        { name: 'phone', label: 'Mobile', type: 'tel' },
-        { name: 'email', label: 'Email', type: 'email' },
-        { name: 'type', label: 'Type', type: 'select', options: CUSTOMER_TYPES },
-        { name: 'source', label: 'Lead source', type: 'select', options: SOURCES },
-        { name: 'city', label: 'City' },
-        { name: 'gstin', label: 'GSTIN' },
-        { name: 'address', label: 'Address', type: 'textarea', rows: 2, full: true },
-        { name: 'tags', label: 'Tags', placeholder: 'e.g. wholesale, priority', full: true },
-        { name: 'notes', label: 'Notes', type: 'textarea', full: true },
-      ],
-      onSubmit: function (data) {
-        var rec = S.upsert('customers', Object.assign({ id: id }, data));
-        toast(c ? 'Contact updated' : 'Contact added');
-        if (after) after(rec);
-      },
-      onDelete: c ? function () { S.remove('customers', id); toast('Contact deleted'); location.hash = '#/customers'; } : null,
     });
-  }
-
-  function editDeal(id, defaults) {
-    var d = id ? S.get('deals', id) : null;
-    var stages = S.settings().stages;
-    openForm({
-      title: d ? 'Edit deal' : 'New deal',
-      values: d || Object.assign({ stage: stages[0], expectedClose: U.addDays(U.todayISO(), 14) }, defaults),
-      fields: [
-        { name: 'title', label: 'Deal title', required: true, full: true },
-        { name: 'customerId', label: 'Contact', type: 'select', options: customerOptions(true) },
-        { name: 'value', label: 'Value (' + S.settings().currency + ')', type: 'number', min: 0 },
-        { name: 'stage', label: 'Stage', type: 'select', options: stages.indexOf(d && d.stage) === -1 && d ? stages.concat([d.stage]) : stages },
-        { name: 'expectedClose', label: 'Expected close', type: 'date' },
-        { name: 'notes', label: 'Notes', type: 'textarea', full: true },
-      ],
-      onSubmit: function (data) { S.upsert('deals', Object.assign({ id: id }, data)); toast(d ? 'Deal updated' : 'Deal created'); },
-      onDelete: d ? function () { S.remove('deals', id); toast('Deal deleted'); } : null,
-    });
-  }
-
-  function editTask(id, defaults) {
-    var t = id ? S.get('tasks', id) : null;
-    openForm({
-      title: t ? 'Edit follow-up' : 'New follow-up / task',
-      values: t || Object.assign({ due: U.todayISO(), priority: 'Medium' }, defaults),
-      fields: [
-        { name: 'title', label: 'What needs to be done?', required: true, full: true },
-        { name: 'customerId', label: 'Contact', type: 'select', options: customerOptions(true) },
-        { name: 'due', label: 'Due date', type: 'date' },
-        { name: 'priority', label: 'Priority', type: 'select', options: ['High', 'Medium', 'Low'] },
-        { name: 'done', label: 'Completed', type: 'checkbox' },
-        { name: 'notes', label: 'Notes', type: 'textarea', full: true },
-      ],
-      onSubmit: function (data) { S.upsert('tasks', Object.assign({ id: id }, data)); toast(t ? 'Task updated' : 'Task added'); },
-      onDelete: t ? function () { S.remove('tasks', id); toast('Task deleted'); } : null,
-    });
-  }
-
-  function editProduct(id) {
-    var p = id ? S.get('products', id) : null;
-    openForm({
-      title: p ? 'Edit product / service' : 'Add product / service',
-      values: p || { unit: 'pcs' },
-      fields: [
-        { name: 'name', label: 'Name', required: true, full: true },
-        { name: 'sku', label: 'SKU / Code' },
-        { name: 'hsn', label: 'HSN / SAC' },
-        { name: 'price', label: 'Price (' + S.settings().currency + ')', type: 'number', min: 0, required: true },
-        { name: 'unit', label: 'Unit', placeholder: 'pcs, kg, hour…' },
-        { name: 'stock', label: 'Stock (blank for services)', type: 'number' },
-        { name: 'description', label: 'Description', type: 'textarea', full: true },
-      ],
-      onSubmit: function (data) { S.upsert('products', Object.assign({ id: id }, data)); toast(p ? 'Product updated' : 'Product added'); },
-      onDelete: p ? function () { S.remove('products', id); toast('Product deleted'); } : null,
-    });
-  }
-
-  function logActivity(customerId) {
-    openForm({
-      title: 'Log interaction',
-      values: { customerId: customerId || '', type: 'Call', date: U.todayISO() },
-      fields: [
-        { name: 'customerId', label: 'Contact', type: 'select', options: customerOptions(false), required: true },
-        { name: 'type', label: 'Type', type: 'select', options: ['Call', 'WhatsApp', 'Meeting', 'Email', 'Visit', 'Note'] },
-        { name: 'date', label: 'Date', type: 'date' },
-        { name: 'note', label: 'What happened?', type: 'textarea', required: true, full: true },
-      ],
-      onSubmit: function (data) { S.upsert('activities', data); toast('Interaction logged'); },
-    });
-  }
-
-  /* ---------- invoice editor ---------- */
-
-  function editInvoice(id, defaults) {
-    var s = S.settings();
-    var inv = id ? JSON.parse(JSON.stringify(S.get('invoices', id))) : Object.assign({
-      number: U.nextInvoiceNumber(S.list('invoices').map(function (i) { return i.number; }), s.invoicePrefix),
-      date: U.todayISO(),
-      dueDate: U.addDays(U.todayISO(), 15),
-      taxRate: s.taxRate,
-      discount: 0,
-      status: 'Draft',
-      items: [{ desc: '', qty: 1, rate: 0 }],
-      notes: s.invoiceTerms,
-    }, defaults);
-    var custs = customerOptions(false);
-    if (!custs.length) { toast('Add a contact first'); editCustomer(null); return; }
-    var products = S.list('products');
-
-    var html = '<form id="inv-form" class="form-grid">' +
-      fieldHtml({ name: 'number', label: 'Invoice / Quote no.', required: true }, inv.number) +
-      fieldHtml({ name: 'customerId', label: 'Bill to', type: 'select', options: custs, required: true }, inv.customerId) +
-      fieldHtml({ name: 'date', label: 'Date', type: 'date' }, inv.date) +
-      fieldHtml({ name: 'dueDate', label: 'Due date', type: 'date' }, inv.dueDate) +
-      fieldHtml({ name: 'status', label: 'Status', type: 'select', options: ['Draft', 'Quotation', 'Sent', 'Paid', 'Cancelled'] }, inv.status) +
-      fieldHtml({ name: 'taxRate', label: 'GST / Tax %', type: 'number', min: 0 }, inv.taxRate) +
-      '<div class="full"><table class="items-table"><thead><tr><th>Item / description</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th><th></th></tr></thead><tbody id="inv-items"></tbody></table>' +
-      '<div class="items-actions"><button type="button" class="btn btn-sm" id="add-line">+ Add line</button>' +
-      (products.length ? '<select id="add-product" class="select-sm"><option value="">+ Add from products…</option>' + products.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + ' — ' + esc(money(p.price)) + '</option>'; }).join('') + '</select>' : '') +
-      '</div></div>' +
-      fieldHtml({ name: 'discount', label: 'Discount (' + s.currency + ')', type: 'number', min: 0 }, inv.discount) +
-      '<div class="field totals-box" id="inv-totals"></div>' +
-      fieldHtml({ name: 'notes', label: 'Notes / terms', type: 'textarea', full: true }, inv.notes) +
-      '<div class="form-actions full">' + (id ? '<button type="button" class="btn btn-danger" id="inv-delete">Delete</button>' : '') +
-      '<span class="spacer"></span><button type="button" class="btn" data-action="close-modal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>';
-
-    openModal(id ? 'Edit ' + inv.number : 'New invoice / quotation', html, true);
-    var form = $('#inv-form');
-    var tbody = $('#inv-items');
-
-    function drawItems() {
-      tbody.innerHTML = inv.items.map(function (it, i) {
-        return '<tr data-i="' + i + '"><td><input data-k="desc" value="' + esc(it.desc) + '" placeholder="Item name"></td>' +
-          '<td class="num"><input data-k="qty" type="number" step="any" min="0" value="' + esc(it.qty) + '"></td>' +
-          '<td class="num"><input data-k="rate" type="number" step="any" min="0" value="' + esc(it.rate) + '"></td>' +
-          '<td class="num amt">' + esc(money((Number(it.qty) || 0) * (Number(it.rate) || 0))) + '</td>' +
-          '<td><button type="button" class="btn-icon" data-remove="' + i + '" aria-label="Remove line">✕</button></td></tr>';
-      }).join('');
-      drawTotals();
-    }
-    function drawTotals() {
-      var t = U.invoiceTotals(inv.items, form.elements.taxRate.value, form.elements.discount.value);
-      $('#inv-totals').innerHTML =
-        '<div><span>Subtotal</span><b>' + money(t.subtotal) + '</b></div>' +
-        (t.discount ? '<div><span>Discount</span><b>− ' + money(t.discount) + '</b></div>' : '') +
-        '<div><span>Tax (' + (Number(form.elements.taxRate.value) || 0) + '%)</span><b>' + money(t.tax) + '</b></div>' +
-        '<div class="grand"><span>Total</span><b>' + money(t.total) + '</b></div>';
-    }
-    tbody.addEventListener('input', function (e) {
-      var tr = e.target.closest('tr');
-      var k = e.target.getAttribute('data-k');
-      if (!tr || !k) return;
-      var it = inv.items[+tr.getAttribute('data-i')];
-      it[k] = k === 'desc' ? e.target.value : e.target.value;
-      $('.amt', tr).textContent = money((Number(it.qty) || 0) * (Number(it.rate) || 0));
-      drawTotals();
-    });
-    tbody.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-remove]');
-      if (!btn) return;
-      inv.items.splice(+btn.getAttribute('data-remove'), 1);
-      if (!inv.items.length) inv.items.push({ desc: '', qty: 1, rate: 0 });
-      drawItems();
-    });
-    $('#add-line').addEventListener('click', function () { inv.items.push({ desc: '', qty: 1, rate: 0 }); drawItems(); });
-    var ap = $('#add-product');
-    if (ap) ap.addEventListener('change', function () {
-      var p = S.get('products', ap.value);
-      if (p) {
-        var blank = inv.items.length === 1 && !inv.items[0].desc && !Number(inv.items[0].rate);
-        var line = { desc: p.name + (p.hsn ? ' (HSN ' + p.hsn + ')' : ''), qty: 1, rate: p.price };
-        if (blank) inv.items[0] = line; else inv.items.push(line);
-        drawItems();
-      }
-      ap.value = '';
-    });
-    form.elements.taxRate.addEventListener('input', drawTotals);
-    form.elements.discount.addEventListener('input', drawTotals);
-    if (id) $('#inv-delete').addEventListener('click', function () {
-      if (confirm('Delete ' + inv.number + '?')) { S.remove('invoices', id); closeModal(); toast('Invoice deleted'); location.hash = '#/invoices'; render(); }
-    });
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (!form.elements.number.value.trim()) { toast('Invoice number is required'); return; }
-      var items = inv.items
-        .filter(function (it) { return String(it.desc).trim() || Number(it.rate); })
-        .map(function (it) { return { desc: String(it.desc).trim(), qty: Number(it.qty) || 0, rate: Number(it.rate) || 0 }; });
-      if (!items.length) { toast('Add at least one line item'); return; }
-      var rec = S.upsert('invoices', {
-        id: id,
-        number: form.elements.number.value.trim(),
-        customerId: form.elements.customerId.value,
-        date: form.elements.date.value,
-        dueDate: form.elements.dueDate.value,
-        status: form.elements.status.value,
-        taxRate: Number(form.elements.taxRate.value) || 0,
-        discount: Number(form.elements.discount.value) || 0,
-        notes: form.elements.notes.value.trim(),
-        items: items,
+    var forgot = doc.getElementById('lock-forgot');
+    if (forgot) forgot.addEventListener('click', function () {
+      ui.ask('Without the passcode the encrypted data cannot be opened. You can erase it from this device and start fresh, or restore an encrypted backup later with its passcode.', { title: 'Forgot your passcode?', danger: true, ok: 'Erase and start fresh', typeToConfirm: 'ERASE' }).then(function (yes) {
+        if (!yes) return;
+        lsDel(VAULT_KEY);
+        showLock('create');
       });
-      closeModal();
-      toast('Saved ' + rec.number);
-      location.hash = '#/invoices/' + rec.id;
-      render();
     });
-    drawItems();
+    function busy(on) { btn.disabled = on; btn.classList.toggle('loading', on); }
   }
 
-  /* ---------- views ---------- */
-
-  function pageHeader(title, subtitle, actions) {
-    return '<div class="page-head"><div><h1>' + esc(title) + '</h1>' + (subtitle ? '<p class="muted">' + esc(subtitle) + '</p>' : '') + '</div><div class="page-actions">' + (actions || '') + '</div></div>';
+  function enterApp() {
+    var el = doc.getElementById('lock');
+    if (el) { el.classList.add('leaving'); setTimeout(function () { el.remove(); }, 420); }
+    doc.body.classList.remove('locked');
+    lastActive = Date.now();
+    render();
   }
 
-  function viewDashboard() {
-    var s = S.settings();
-    var customers = S.list('customers');
-    var deals = S.list('deals');
-    var tasks = S.list('tasks');
-    var invoices = S.list('invoices');
-    var today = U.todayISO();
-    var month = today.slice(0, 7);
-
-    var openDeals = deals.filter(isOpenDeal);
-    var pipelineValue = openDeals.reduce(function (a, d) { return a + (Number(d.value) || 0); }, 0);
-    var wonCount = deals.filter(function (d) { return isWon(d.stage); }).length;
-    var closedCount = deals.filter(function (d) { return !isOpenDeal(d); }).length;
-    var winRate = closedCount ? Math.round((wonCount / closedCount) * 100) : 0;
-    var revenueMonth = invoices.filter(function (i) { return i.status === 'Paid' && String(i.paidOn || i.date).slice(0, 7) === month; })
-      .reduce(function (a, i) { return a + invoiceTotal(i); }, 0);
-    var outstanding = invoices.filter(function (i) { return i.status === 'Sent'; }).reduce(function (a, i) { return a + invoiceTotal(i); }, 0);
-    var overdueInv = invoices.filter(function (i) { return invoiceStatus(i) === 'Overdue'; }).length;
-    var openTasks = tasks.filter(function (t) { return !t.done; });
-    var dueToday = openTasks.filter(function (t) { return t.due && t.due <= today; }).length;
-    var leads = customers.filter(function (c) { return c.type === 'Lead'; }).length;
-
-    var html = pageHeader('Namaste' + (s.ownerName ? ', ' + s.ownerName : '') + ' 👋', s.businessName + ' · ' + U.formatDate(today),
-      '<button class="btn" data-action="log-activity">+ Log interaction</button><button class="btn btn-primary" data-action="new-customer">+ Add contact</button>');
-
-    if (S.isEmpty()) {
-      html += '<div class="card onboarding"><h2>Welcome to Prime Growth 360 CRM</h2>' +
-        '<p>Manage contacts, leads, follow-ups, sales pipeline and GST invoices for your business — all in your browser. Your data stays on this device.</p>' +
-        '<ol><li>Go to <a href="#/settings">Settings</a> and set your business name, industry and GST rate.</li>' +
-        '<li>Add your customers and leads (or import them from a CSV / Excel export).</li>' +
-        '<li>Track deals on the Pipeline and never miss a follow-up.</li></ol>' +
-        '<div class="row-gap"><button class="btn btn-primary" data-action="new-customer">Add first contact</button><button class="btn" data-action="seed-demo">Load demo data</button></div></div>';
-    }
-
-    html += '<div class="kpis">' +
-      kpi('Contacts', customers.length, leads + ' active leads', '#/customers') +
-      kpi('Open pipeline', money(pipelineValue), openDeals.length + ' deals · ' + winRate + '% win rate', '#/pipeline') +
-      kpi('Revenue this month', money(revenueMonth), 'from paid invoices', '#/invoices') +
-      kpi('Outstanding', money(outstanding), overdueInv ? overdueInv + ' overdue' : 'nothing overdue', '#/invoices', overdueInv ? 'warn' : '') +
-      kpi('Follow-ups due', dueToday, openTasks.length + ' open tasks', '#/tasks', dueToday ? 'warn' : '') +
-      '</div>';
-
-    // pipeline chart
-    var stageRows = s.stages.map(function (st) {
-      var ds = deals.filter(function (d) { return d.stage === st; });
-      return { stage: st, count: ds.length, value: ds.reduce(function (a, d) { return a + (Number(d.value) || 0); }, 0) };
+  function lock() {
+    ui.closeModal();
+    return flush().then(function () {
+      session = null;
+      S.clear();
+      view.innerHTML = '';
+      showLock('unlock');
     });
-    var maxV = Math.max.apply(null, stageRows.map(function (r) { return r.value; }).concat([1]));
-    var chart = stageRows.map(function (r) {
-      var cls = isWon(r.stage) ? ' bar-won' : isLost(r.stage) ? ' bar-lost' : '';
-      return '<div class="bar-row"><span class="bar-label">' + esc(r.stage) + '</span><div class="bar-track"><div class="bar' + cls + '" style="width:' + Math.max(2, (r.value / maxV) * 100) + '%"></div></div><span class="bar-val">' + money(r.value) + ' <small>(' + r.count + ')</small></span></div>';
-    }).join('');
-
-    var upcoming = openTasks.sort(function (a, b) { return String(a.due || '9999').localeCompare(String(b.due || '9999')); }).slice(0, 6);
-    var acts = S.list('activities').sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 6);
-
-    html += '<div class="grid-2">' +
-      '<section class="card"><div class="card-head"><h2>Sales pipeline</h2><a href="#/pipeline">Open board →</a></div>' + (deals.length ? chart : '<p class="muted">No deals yet.</p>') + '</section>' +
-      '<section class="card"><div class="card-head"><h2>Upcoming follow-ups</h2><a href="#/tasks">All tasks →</a></div>' + (upcoming.length ? taskList(upcoming) : '<p class="muted">You are all caught up.</p>') + '</section>' +
-      '</div>' +
-      '<section class="card"><div class="card-head"><h2>Recent interactions</h2><button class="btn btn-sm" data-action="log-activity">+ Log</button></div>' + (acts.length ? timeline(acts, true) : '<p class="muted">Log calls, WhatsApp chats and meetings to build customer history.</p>') + '</section>';
-    return html;
   }
 
-  function kpi(label, value, sub, href, tone) {
-    return '<a class="kpi' + (tone ? ' kpi-' + tone : '') + '" href="' + href + '"><span class="kpi-label">' + esc(label) + '</span><span class="kpi-value">' + esc(value) + '</span><span class="kpi-sub">' + esc(sub) + '</span></a>';
+  /* ---------- auto-lock ---------- */
+  var lastActive = Date.now();
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) { doc.addEventListener(ev, function () { lastActive = Date.now(); }, { passive: true }); });
+  function idleCheck() {
+    if (!session || !S.ready()) return;
+    var mins = Number(S.settings().autoLockMin) || 5;
+    if (Date.now() - lastActive > mins * 60000) lock();
   }
+  setInterval(idleCheck, 15000);
+  doc.addEventListener('visibilitychange', function () { if (doc.hidden) flush(); else idleCheck(); });
+  root.addEventListener('pagehide', function () { flush(); });
 
-  function taskList(tasks) {
-    var today = U.todayISO();
-    return '<ul class="task-list">' + tasks.map(function (t) {
-      var due = t.due ? (t.due < today && !t.done ? '<span class="overdue">Overdue · ' + U.formatDate(t.due) + '</span>' : t.due === today ? '<span class="today">Today</span>' : U.formatDate(t.due)) : '';
-      return '<li class="task' + (t.done ? ' done' : '') + '"><input type="checkbox" data-action="toggle-task" data-id="' + esc(t.id) + '"' + (t.done ? ' checked' : '') + ' aria-label="Mark done">' +
-        '<div class="task-main" data-action="edit-task" data-id="' + esc(t.id) + '"><span class="task-title">' + esc(t.title) + '</span>' +
-        '<span class="task-meta">' + badge(t.priority || 'Medium', 'p-' + String(t.priority || 'medium').toLowerCase()) + ' ' + due +
-        (t.customerId ? ' · <a href="#/customers/' + esc(t.customerId) + '">' + esc(S.customerName(t.customerId)) + '</a>' : '') + '</span></div></li>';
-    }).join('') + '</ul>';
+  /* ---------- Google Sheets auto sync ---------- */
+  var syncTimer = null, syncing = false;
+  function scheduleSync() {
+    if (!S.ready()) return;
+    var s = S.settings();
+    if (!s.sheetsAuto || !SH.validUrl(s.sheetsUrl)) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () { runSync(true); }, 30000);
   }
-
-  var ACT_ICONS = { Call: '📞', WhatsApp: '💬', Meeting: '🤝', Email: '✉️', Visit: '🚶', Note: '📝' };
-  function timeline(acts, showCustomer) {
-    return '<ul class="timeline">' + acts.map(function (a) {
-      return '<li><span class="tl-icon">' + (ACT_ICONS[a.type] || '•') + '</span><div><div class="tl-head"><b>' + esc(a.type) + '</b>' +
-        (showCustomer ? ' with <a href="#/customers/' + esc(a.customerId) + '">' + esc(S.customerName(a.customerId)) + '</a>' : '') +
-        ' <span class="muted">· ' + U.formatDate(a.date) + '</span> <button class="btn-link" data-action="delete-activity" data-id="' + esc(a.id) + '">delete</button></div><div class="tl-note">' + esc(a.note) + '</div></div></li>';
-    }).join('') + '</ul>';
+  function setSyncStatus(text, kind) {
+    var b = doc.getElementById('sync-pill');
+    if (b) { b.textContent = text; b.className = 'sync-pill' + (kind ? ' ' + kind : ''); b.hidden = !text; }
+    var st = doc.getElementById('sync-status');
+    if (st) st.textContent = text;
   }
-
-  function viewCustomers() {
-    var q = state.customerSearch.toLowerCase();
-    var all = S.list('customers');
-    var rows = all.filter(function (c) {
-      if (state.customerType !== 'All' && c.type !== state.customerType) return false;
-      if (!q) return true;
-      return [c.name, c.company, c.phone, c.email, c.city, c.tags].join(' ').toLowerCase().indexOf(q) !== -1;
-    }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
-
-    var html = pageHeader('Contacts', all.length + ' customers, leads & vendors',
-      '<button class="btn" data-action="import-customers">Import CSV</button><button class="btn" data-action="export-customers">Export CSV</button><button class="btn btn-primary" data-action="new-customer">+ Add contact</button>');
-    html += '<div class="toolbar"><input type="search" id="customer-search" placeholder="Search name, phone, city, tag…" value="' + esc(state.customerSearch) + '">' +
-      '<div class="chips">' + ['All'].concat(CUSTOMER_TYPES).map(function (t) {
-        return '<button class="chip' + (state.customerType === t ? ' active' : '') + '" data-action="customer-type" data-type="' + t + '">' + t + '</button>';
-      }).join('') + '</div></div>';
-
-    if (!all.length) return html + emptyState('👥', 'No contacts yet', 'Add your first customer or lead, or import a CSV file.', '<button class="btn btn-primary" data-action="new-customer">+ Add contact</button>');
-    if (!rows.length) return html + '<p class="muted">No contacts match your search.</p>';
-
-    html += '<div class="card table-wrap"><table class="table"><thead><tr><th>Name</th><th>Phone</th><th class="hide-sm">Email</th><th class="hide-sm">City</th><th>Type</th><th class="hide-sm">Source</th><th></th></tr></thead><tbody>' +
-      rows.map(function (c) {
-        return '<tr class="clickable" data-href="#/customers/' + esc(c.id) + '"><td><b>' + esc(c.name) + '</b>' + (c.company ? '<div class="muted small">' + esc(c.company) + '</div>' : '') + '</td>' +
-          '<td>' + esc(c.phone) + '</td><td class="hide-sm">' + esc(c.email) + '</td><td class="hide-sm">' + esc(c.city) + '</td><td>' + badge(c.type || 'Lead') + '</td><td class="hide-sm">' + esc(c.source) + '</td>' +
-          '<td class="links">' + contactLinks(c) + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
-    return html;
-  }
-
-  function viewCustomerDetail(id) {
-    var c = S.get('customers', id);
-    if (!c) return emptyState('🔍', 'Contact not found', 'It may have been deleted.', '<a class="btn" href="#/customers">Back to contacts</a>');
-    var deals = S.list('deals').filter(function (d) { return d.customerId === id; });
-    var tasks = S.list('tasks').filter(function (t) { return t.customerId === id; }).sort(function (a, b) { return (a.done - b.done) || String(a.due).localeCompare(String(b.due)); });
-    var invoices = S.list('invoices').filter(function (i) { return i.customerId === id; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
-    var acts = S.list('activities').filter(function (a) { return a.customerId === id; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
-    var lifetime = invoices.filter(function (i) { return i.status === 'Paid'; }).reduce(function (a, i) { return a + invoiceTotal(i); }, 0);
-    var due = invoices.filter(function (i) { return i.status === 'Sent'; }).reduce(function (a, i) { return a + invoiceTotal(i); }, 0);
-
-    var html = '<a class="back" href="#/customers">← Contacts</a>' +
-      '<div class="card profile"><div class="avatar">' + esc((c.name || '?').charAt(0).toUpperCase()) + '</div><div class="profile-main">' +
-      '<h1>' + esc(c.name) + ' ' + badge(c.type || 'Lead') + '</h1>' +
-      '<p class="muted">' + [c.company, c.city, c.source ? 'Source: ' + c.source : ''].filter(Boolean).map(esc).join(' · ') + '</p>' +
-      '<p>' + [c.phone, c.email, c.gstin ? 'GSTIN ' + c.gstin : ''].filter(Boolean).map(esc).join(' · ') + '</p>' +
-      (c.tags ? '<p>' + String(c.tags).split(',').map(function (t) { return t.trim() ? '<span class="tag">' + esc(t.trim()) + '</span>' : ''; }).join('') + '</p>' : '') +
-      (c.address ? '<p class="muted small">' + esc(c.address) + '</p>' : '') +
-      (c.notes ? '<p class="note">' + esc(c.notes) + '</p>' : '') +
-      '</div><div class="profile-actions">' + contactLinks(c) + '<button class="btn" data-action="edit-customer" data-id="' + esc(id) + '">Edit</button></div></div>' +
-      '<div class="kpis kpis-sm">' +
-      '<div class="kpi"><span class="kpi-label">Lifetime value</span><span class="kpi-value">' + money(lifetime) + '</span></div>' +
-      '<div class="kpi' + (due ? ' kpi-warn' : '') + '"><span class="kpi-label">Amount due</span><span class="kpi-value">' + money(due) + '</span></div>' +
-      '<div class="kpi"><span class="kpi-label">Open deals</span><span class="kpi-value">' + deals.filter(isOpenDeal).length + '</span></div>' +
-      '<div class="kpi"><span class="kpi-label">Interactions</span><span class="kpi-value">' + acts.length + '</span></div></div>' +
-      '<div class="grid-2">' +
-      '<section class="card"><div class="card-head"><h2>Interactions</h2><button class="btn btn-sm" data-action="log-activity" data-id="' + esc(id) + '">+ Log</button></div>' + (acts.length ? timeline(acts, false) : '<p class="muted">No interactions logged yet.</p>') + '</section>' +
-      '<div>' +
-      '<section class="card"><div class="card-head"><h2>Follow-ups</h2><button class="btn btn-sm" data-action="new-task" data-id="' + esc(id) + '">+ Task</button></div>' + (tasks.length ? taskList(tasks) : '<p class="muted">No tasks.</p>') + '</section>' +
-      '<section class="card"><div class="card-head"><h2>Deals</h2><button class="btn btn-sm" data-action="new-deal" data-id="' + esc(id) + '">+ Deal</button></div>' +
-      (deals.length ? '<ul class="simple-list">' + deals.map(function (d) { return '<li data-action="edit-deal" data-id="' + esc(d.id) + '"><span>' + esc(d.title) + '</span><span>' + badge(d.stage, isWon(d.stage) ? 'won' : isLost(d.stage) ? 'lost' : 'stage') + ' <b>' + money(d.value) + '</b></span></li>'; }).join('') + '</ul>' : '<p class="muted">No deals.</p>') + '</section>' +
-      '<section class="card"><div class="card-head"><h2>Invoices</h2><button class="btn btn-sm" data-action="new-invoice" data-id="' + esc(id) + '">+ Invoice</button></div>' +
-      (invoices.length ? '<ul class="simple-list">' + invoices.map(function (i) { return '<li data-href="#/invoices/' + esc(i.id) + '"><span>' + esc(i.number) + ' <span class="muted small">' + U.formatDate(i.date) + '</span></span><span>' + badge(invoiceStatus(i)) + ' <b>' + money(invoiceTotal(i)) + '</b></span></li>'; }).join('') + '</ul>' : '<p class="muted">No invoices.</p>') + '</section>' +
-      '</div></div>';
-    return html;
-  }
-
-  function viewPipeline() {
-    var stages = S.settings().stages;
-    var deals = S.list('deals');
-    var orphan = deals.filter(function (d) { return stages.indexOf(d.stage) === -1; });
-    var cols = stages.slice();
-    if (orphan.length) cols.push('Other');
-    var total = deals.filter(isOpenDeal).reduce(function (a, d) { return a + (Number(d.value) || 0); }, 0);
-    var html = pageHeader('Sales pipeline', 'Drag deals between stages · open value ' + money(total), '<a class="btn" href="#/settings">Edit stages</a><button class="btn btn-primary" data-action="new-deal">+ New deal</button>');
-    if (!deals.length) html += emptyState('📈', 'No deals yet', 'Create a deal for every enquiry or opportunity and move it across stages until it is won.', '<button class="btn btn-primary" data-action="new-deal">+ New deal</button>');
-    html += '<div class="board">' + cols.map(function (st) {
-      var ds = st === 'Other' && orphan.length ? orphan : deals.filter(function (d) { return d.stage === st; });
-      var sum = ds.reduce(function (a, d) { return a + (Number(d.value) || 0); }, 0);
-      var tone = isWon(st) ? ' col-won' : isLost(st) ? ' col-lost' : '';
-      return '<div class="col' + tone + '" data-stage="' + esc(st) + '"><div class="col-head"><b>' + esc(st) + '</b><span>' + ds.length + ' · ' + money(sum) + '</span></div><div class="col-body">' +
-        ds.map(function (d) {
-          var late = d.expectedClose && isOpenDeal(d) && U.isOverdue(d.expectedClose);
-          return '<div class="deal" draggable="true" data-id="' + esc(d.id) + '" data-action="edit-deal"><div class="deal-title">' + esc(d.title) + '</div>' +
-            '<div class="deal-cust">' + esc(S.customerName(d.customerId)) + '</div>' +
-            '<div class="deal-foot"><b>' + money(d.value) + '</b><span class="' + (late ? 'overdue' : 'muted') + '">' + (d.expectedClose ? U.formatDate(d.expectedClose) : '') + '</span></div></div>';
-        }).join('') + '</div></div>';
-    }).join('') + '</div>';
-    return html;
-  }
-
-  function viewTasks() {
-    var today = U.todayISO();
-    var filters = {
-      Open: function (t) { return !t.done; },
-      Today: function (t) { return !t.done && t.due === today; },
-      Overdue: function (t) { return !t.done && t.due && t.due < today; },
-      Done: function (t) { return t.done; },
-      All: function () { return true; },
-    };
-    var all = S.list('tasks');
-    var rows = all.filter(filters[state.taskFilter]).sort(function (a, b) {
-      return (a.done - b.done) || String(a.due || '9999').localeCompare(String(b.due || '9999'));
+  function runSync(quiet) {
+    if (syncing || !S.ready()) return Promise.resolve();
+    syncing = true;
+    setSyncStatus('Syncing to Google Sheets…', 'busy');
+    return SH.sync(S.snapshot()).then(function (out) {
+      syncing = false;
+      var now = new Date().toISOString();
+      // write lastSync without triggering another sync
+      S.settings().lastSync = now;
+      clearTimeout(saveTimer); saveTimer = setTimeout(flush, 150);
+      setSyncStatus('Synced ' + new Date(now).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), 'ok');
+      if (!quiet) ui.toast(out.opaque ? 'Sent to Google Sheets' : 'Google Sheets updated: ' + Object.keys(out.counts || {}).length + ' tabs', 'good');
+    }, function (e) {
+      syncing = false;
+      setSyncStatus('Sync failed', 'bad');
+      if (!quiet) ui.toast(e.message, 'bad');
     });
-    var html = pageHeader('Follow-ups & tasks', all.filter(filters.Open).length + ' open', '<button class="btn btn-primary" data-action="new-task">+ New task</button>');
-    html += '<div class="toolbar"><div class="chips">' + Object.keys(filters).map(function (f) {
-      var n = all.filter(filters[f]).length;
-      return '<button class="chip' + (state.taskFilter === f ? ' active' : '') + '" data-action="task-filter" data-filter="' + f + '">' + f + ' <small>' + n + '</small></button>';
-    }).join('') + '</div></div>';
-    if (!rows.length) return html + emptyState('✅', 'Nothing here', 'Create follow-up reminders so no customer is forgotten.', '<button class="btn btn-primary" data-action="new-task">+ New task</button>');
-    return html + '<div class="card">' + taskList(rows) + '</div>';
-  }
-
-  function viewInvoices() {
-    var all = S.list('invoices').sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || String(b.number).localeCompare(String(a.number)); });
-    var statuses = ['All', 'Draft', 'Quotation', 'Sent', 'Overdue', 'Paid', 'Cancelled'];
-    var rows = all.filter(function (i) { return state.invoiceFilter === 'All' || invoiceStatus(i) === state.invoiceFilter; });
-    var paid = all.filter(function (i) { return i.status === 'Paid'; }).reduce(function (a, i) { return a + invoiceTotal(i); }, 0);
-    var due = all.filter(function (i) { return i.status === 'Sent'; }).reduce(function (a, i) { return a + invoiceTotal(i); }, 0);
-    var html = pageHeader('Invoices & quotations', 'Collected ' + money(paid) + ' · Outstanding ' + money(due),
-      '<button class="btn" data-action="export-invoices">Export CSV</button><button class="btn btn-primary" data-action="new-invoice">+ New invoice</button>');
-    html += '<div class="toolbar"><div class="chips">' + statuses.map(function (st) {
-      return '<button class="chip' + (state.invoiceFilter === st ? ' active' : '') + '" data-action="invoice-filter" data-filter="' + st + '">' + st + '</button>';
-    }).join('') + '</div></div>';
-    if (!all.length) return html + emptyState('🧾', 'No invoices yet', 'Create GST-ready invoices and quotations, then print or save as PDF.', '<button class="btn btn-primary" data-action="new-invoice">+ New invoice</button>');
-    if (!rows.length) return html + '<p class="muted">No invoices with this status.</p>';
-    return html + '<div class="card table-wrap"><table class="table"><thead><tr><th>Number</th><th>Customer</th><th class="hide-sm">Date</th><th class="hide-sm">Due</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>' +
-      rows.map(function (i) {
-        return '<tr class="clickable" data-href="#/invoices/' + esc(i.id) + '"><td><b>' + esc(i.number) + '</b></td><td>' + esc(S.customerName(i.customerId)) + '</td><td class="hide-sm">' + U.formatDate(i.date) + '</td><td class="hide-sm">' + U.formatDate(i.dueDate) + '</td><td>' + badge(invoiceStatus(i)) + '</td><td class="num"><b>' + money(invoiceTotal(i)) + '</b></td></tr>';
-      }).join('') + '</tbody></table></div>';
-  }
-
-  function viewInvoiceDetail(id) {
-    var inv = S.get('invoices', id);
-    if (!inv) return emptyState('🔍', 'Invoice not found', 'It may have been deleted.', '<a class="btn" href="#/invoices">Back to invoices</a>');
-    var s = S.settings();
-    var c = S.get('customers', inv.customerId) || {};
-    var t = U.invoiceTotals(inv.items, inv.taxRate, inv.discount);
-    var title = inv.status === 'Quotation' ? 'QUOTATION' : 'TAX INVOICE';
-    var half = U.round2(t.tax / 2);
-    var html = '<div class="no-print"><a class="back" href="#/invoices">← Invoices</a>' +
-      '<div class="page-actions inv-actions">' +
-      (inv.status !== 'Paid' ? '<button class="btn btn-primary" data-action="mark-paid" data-id="' + esc(id) + '">✓ Mark paid</button>' : '') +
-      (inv.status === 'Draft' || inv.status === 'Quotation' ? '<button class="btn" data-action="mark-sent" data-id="' + esc(id) + '">Mark sent</button>' : '') +
-      (c.phone ? '<button class="btn" data-action="share-invoice" data-id="' + esc(id) + '">💬 Send on WhatsApp</button>' : '') +
-      '<button class="btn" data-action="print">🖨 Print / PDF</button><button class="btn" data-action="edit-invoice" data-id="' + esc(id) + '">Edit</button></div></div>' +
-      '<article class="invoice card">' +
-      '<header class="inv-head"><div><h2>' + esc(s.businessName) + '</h2><p class="small">' + esc(s.address).replace(/\n/g, '<br>') + '</p><p class="small">' + [s.phone, s.email].filter(Boolean).map(esc).join(' · ') + '</p>' + (s.gstin ? '<p class="small"><b>GSTIN:</b> ' + esc(s.gstin) + '</p>' : '') + '</div>' +
-      '<div class="inv-meta"><h3>' + title + '</h3><p><b>' + esc(inv.number) + '</b></p><p>Date: ' + U.formatDate(inv.date) + '</p>' + (inv.dueDate ? '<p>Due: ' + U.formatDate(inv.dueDate) + '</p>' : '') + '<p>' + badge(invoiceStatus(inv)) + '</p></div></header>' +
-      '<section class="inv-bill"><span class="muted small">BILL TO</span><p><b>' + esc(c.company || c.name || '—') + '</b></p>' + (c.company ? '<p>' + esc(c.name) + '</p>' : '') + (c.address ? '<p class="small">' + esc(c.address) + '</p>' : '') + '<p class="small">' + [c.city, c.phone, c.email].filter(Boolean).map(esc).join(' · ') + '</p>' + (c.gstin ? '<p class="small"><b>GSTIN:</b> ' + esc(c.gstin) + '</p>' : '') + '</section>' +
-      '<table class="table inv-table"><thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
-      inv.items.map(function (it, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.desc) + '</td><td class="num">' + esc(it.qty) + '</td><td class="num">' + money(it.rate) + '</td><td class="num">' + money(it.qty * it.rate) + '</td></tr>'; }).join('') +
-      '</tbody></table>' +
-      '<div class="inv-totals"><div><span>Subtotal</span><b>' + money(t.subtotal) + '</b></div>' +
-      (t.discount ? '<div><span>Discount</span><b>− ' + money(t.discount) + '</b></div>' : '') +
-      (t.tax ? (s.currency === 'INR'
-        ? '<div><span>CGST (' + (inv.taxRate / 2) + '%)</span><b>' + money(half) + '</b></div><div><span>SGST (' + (inv.taxRate / 2) + '%)</span><b>' + money(U.round2(t.tax - half)) + '</b></div>'
-        : '<div><span>Tax (' + inv.taxRate + '%)</span><b>' + money(t.tax) + '</b></div>') : '') +
-      '<div class="grand"><span>Total</span><b>' + money(t.total) + '</b></div></div>' +
-      (inv.notes ? '<footer class="inv-notes"><span class="muted small">NOTES & TERMS</span><p>' + esc(inv.notes).replace(/\n/g, '<br>') + '</p></footer>' : '') +
-      '<p class="inv-sign">For <b>' + esc(s.businessName) + '</b><br><br><span class="muted small">Authorised signatory</span></p>' +
-      '</article>';
-    return html;
-  }
-
-  function viewProducts() {
-    var q = state.productSearch.toLowerCase();
-    var all = S.list('products');
-    var rows = all.filter(function (p) { return !q || [p.name, p.sku, p.hsn, p.description].join(' ').toLowerCase().indexOf(q) !== -1; })
-      .sort(function (a, b) { return a.name.localeCompare(b.name); });
-    var html = pageHeader('Products & services', all.length + ' items in your catalogue', '<button class="btn btn-primary" data-action="new-product">+ Add item</button>');
-    html += '<div class="toolbar"><input type="search" id="product-search" placeholder="Search products…" value="' + esc(state.productSearch) + '"></div>';
-    if (!all.length) return html + emptyState('📦', 'No products yet', 'Add what you sell so you can build invoices in seconds.', '<button class="btn btn-primary" data-action="new-product">+ Add item</button>');
-    return html + '<div class="card table-wrap"><table class="table"><thead><tr><th>Name</th><th class="hide-sm">SKU</th><th class="hide-sm">HSN/SAC</th><th class="num">Price</th><th class="hide-sm">Unit</th><th class="num">Stock</th></tr></thead><tbody>' +
-      rows.map(function (p) {
-        var low = p.stock !== '' && p.stock != null && Number(p.stock) <= 5;
-        return '<tr class="clickable" data-action="edit-product" data-id="' + esc(p.id) + '"><td><b>' + esc(p.name) + '</b></td><td class="hide-sm">' + esc(p.sku) + '</td><td class="hide-sm">' + esc(p.hsn) + '</td><td class="num">' + money(p.price) + '</td><td class="hide-sm">' + esc(p.unit) + '</td><td class="num' + (low ? ' overdue' : '') + '">' + (p.stock === '' || p.stock == null ? '—' : esc(p.stock)) + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
-  }
-
-  function viewSettings() {
-    var s = S.settings();
-    var industries = Object.keys(S.INDUSTRY_PRESETS);
-    return pageHeader('Settings', 'Business profile, pipeline and data') +
-      '<form id="settings-form" class="card form-grid">' +
-      '<h2 class="full">Business profile</h2>' +
-      fieldHtml({ name: 'businessName', label: 'Business name', required: true }, s.businessName) +
-      fieldHtml({ name: 'ownerName', label: 'Your name' }, s.ownerName) +
-      fieldHtml({ name: 'phone', label: 'Business phone' }, s.phone) +
-      fieldHtml({ name: 'email', label: 'Business email', type: 'email' }, s.email) +
-      fieldHtml({ name: 'gstin', label: 'GSTIN' }, s.gstin) +
-      fieldHtml({ name: 'industry', label: 'Industry', type: 'select', options: industries }, s.industry) +
-      fieldHtml({ name: 'address', label: 'Address (shown on invoices)', type: 'textarea', rows: 2, full: true }, s.address) +
-      '<h2 class="full">Sales & invoicing</h2>' +
-      fieldHtml({ name: 'currency', label: 'Currency', type: 'select', options: ['INR', 'USD', 'EUR', 'GBP', 'AED'] }, s.currency) +
-      fieldHtml({ name: 'countryCode', label: 'Country code for WhatsApp', hint: '91 for India' }, s.countryCode) +
-      fieldHtml({ name: 'taxRate', label: 'Default GST / tax %', type: 'number', min: 0 }, s.taxRate) +
-      fieldHtml({ name: 'invoicePrefix', label: 'Invoice number prefix' }, s.invoicePrefix) +
-      fieldHtml({ name: 'stages', label: 'Pipeline stages (one per line, in order)', type: 'textarea', rows: 7, full: true, hint: 'Stages containing "Won" or "Lost" count as closed. Pick an industry and click "Use industry stages" for a ready-made set.' }, s.stages.join('\n')) +
-      fieldHtml({ name: 'invoiceTerms', label: 'Default invoice terms', type: 'textarea', rows: 2, full: true }, s.invoiceTerms) +
-      '<div class="form-actions full"><button type="button" class="btn" data-action="apply-industry">Use industry stages</button><span class="spacer"></span><button type="submit" class="btn btn-primary">Save settings</button></div></form>' +
-      '<section class="card"><h2>Your data</h2><p class="muted">Everything is stored in this browser only. Download a backup regularly and restore it on another computer or phone.</p>' +
-      '<div class="row-gap"><button class="btn btn-primary" data-action="export-backup">⬇ Download backup</button><button class="btn" data-action="import-backup">⬆ Restore backup</button>' +
-      '<button class="btn" data-action="seed-demo">Load demo data</button><button class="btn btn-danger" data-action="reset-data">Erase all data</button></div></section>';
   }
 
   /* ---------- router ---------- */
-
   var ROUTES = [
-    { re: /^#\/customers\/(.+)$/, nav: 'customers', fn: viewCustomerDetail },
-    { re: /^#\/customers$/, nav: 'customers', fn: viewCustomers },
-    { re: /^#\/pipeline$/, nav: 'pipeline', fn: viewPipeline },
-    { re: /^#\/tasks$/, nav: 'tasks', fn: viewTasks },
-    { re: /^#\/invoices\/(.+)$/, nav: 'invoices', fn: viewInvoiceDetail },
-    { re: /^#\/invoices$/, nav: 'invoices', fn: viewInvoices },
-    { re: /^#\/products$/, nav: 'products', fn: viewProducts },
-    { re: /^#\/settings$/, nav: 'settings', fn: viewSettings },
-    { re: /^.*$/, nav: 'dashboard', fn: viewDashboard },
+    { re: /^#\/customers\/(.+)$/, nav: 'customers', fn: V.journey, title: 'Customer' },
+    { re: /^#\/customers$/, nav: 'customers', fn: V.customers, title: 'Customers' },
+    { re: /^#\/onboarding\/(.+)$/, nav: 'onboarding', fn: V.onboardingDetail, title: 'Onboarding' },
+    { re: /^#\/onboarding$/, nav: 'onboarding', fn: V.onboarding, title: 'Onboarding' },
+    { re: /^#\/repeat$/, nav: 'repeat', fn: V.repeat, title: 'Repeat customers' },
+    { re: /^#\/payments\/(.+)$/, nav: 'payments', fn: V.receipt, title: 'Receipt' },
+    { re: /^#\/payments$/, nav: 'payments', fn: V.payments, title: 'Payments' },
+    { re: /^#\/sales$/, nav: 'sales', fn: V.sales, title: 'Sales' },
+    { re: /^#\/pipeline$/, nav: 'pipeline', fn: V.pipeline, title: 'Pipeline' },
+    { re: /^#\/tasks$/, nav: 'tasks', fn: V.tasks, title: 'Follow-ups' },
+    { re: /^#\/invoices\/(.+)$/, nav: 'invoices', fn: V.invoiceDetail, title: 'Invoice' },
+    { re: /^#\/invoices$/, nav: 'invoices', fn: V.invoices, title: 'Invoices' },
+    { re: /^#\/products$/, nav: 'products', fn: V.products, title: 'Products' },
+    { re: /^#\/settings$/, nav: 'settings', fn: V.settings, title: 'Settings' },
+    { re: /^.*$/, nav: 'dashboard', fn: V.dashboard, title: 'Dashboard' },
   ];
+  var lastJourney = null;
 
   function render() {
+    if (!S.ready()) return;
     var hash = location.hash || '#/dashboard';
     for (var i = 0; i < ROUTES.length; i++) {
-      var m = hash.match(ROUTES[i].re);
-      if (m) {
-        var scrollY = window.scrollY;
-        view.innerHTML = ROUTES[i].fn(m[1] ? decodeURIComponent(m[1]) : undefined);
-        $all('.nav a').forEach(function (a) { a.classList.toggle('active', a.getAttribute('data-nav') === ROUTES[i].nav); });
-        document.title = S.settings().businessName + ' · CRM';
-        $('#brand-name').textContent = S.settings().businessName;
-        updateBadges();
-        afterRender(scrollY);
-        return;
-      }
+      var mt = hash.match(ROUTES[i].re);
+      if (!mt) continue;
+      var arg = mt[1] ? decodeURIComponent(mt[1]) : undefined;
+      if (ROUTES[i].fn === V.journey && arg !== lastJourney) { state.journeyTab = 'timeline'; lastJourney = arg; }
+      var scrollY = root.scrollY;
+      ui.releaseObservers();
+      V.mounts.length = 0;
+      var html;
+      try { html = ROUTES[i].fn(arg); } catch (e) { console.error(e); html = ui.emptyState('alert', 'Something went wrong', e.message, '<a class="btn" href="#/dashboard">Go to dashboard</a>'); }
+      view.innerHTML = '<div class="view-in">' + html + '</div>';
+      V.mounts.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+      doc.querySelectorAll('.nav a').forEach(function (a) { a.classList.toggle('active', a.getAttribute('data-nav') === ROUTES[i].nav); });
+      doc.title = ROUTES[i].title + ' · ' + S.settings().businessName;
+      doc.getElementById('brand-name').textContent = S.settings().businessName;
+      updateBadges();
+      afterRender(scrollY);
+      return;
     }
   }
+  function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 
   function updateBadges() {
     var today = U.todayISO();
     var n = S.list('tasks').filter(function (t) { return !t.done && t.due && t.due <= today; }).length;
-    var b = $('#nav-task-count');
-    b.textContent = n || '';
-    b.hidden = !n;
+    setCount('nav-task-count', n);
+    var late = S.list('onboardings').filter(function (o) { if (o.status === 'Completed') return false; var p = U.onboardingProgress(o, today); return p.delayed || p.blocked; }).length;
+    setCount('nav-ob-count', late);
+  }
+  function setCount(id, n) { var b = doc.getElementById(id); if (b) { b.textContent = n || ''; b.hidden = !n; } }
+
+  function bindSearch(id, key) {
+    var el = doc.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', function () {
+      state[key] = el.value;
+      var pos = el.selectionStart;
+      render();
+      var again = doc.getElementById(id);
+      again.focus();
+      try { again.setSelectionRange(pos, pos); } catch (e) { /* search inputs in some browsers */ }
+    });
   }
 
   function afterRender(scrollY) {
-    var cs = $('#customer-search');
-    if (cs) cs.addEventListener('input', function () {
-      state.customerSearch = cs.value;
-      var pos = cs.selectionStart;
-      render();
-      var el = $('#customer-search'); el.focus(); el.setSelectionRange(pos, pos);
+    bindSearch('customer-search', 'customerSearch');
+    bindSearch('product-search', 'productSearch');
+    bindSearch('pay-search', 'paySearch');
+    doc.querySelectorAll('[data-range-custom]').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var scope = inp.getAttribute('data-range-custom');
+        var box = inp.closest('.range');
+        var from = box.querySelector('[data-end="from"]').value, to = box.querySelector('[data-end="to"]').value;
+        if (!from || !to) return;
+        if (from > to) { var t = from; from = to; to = t; }
+        state.ranges[scope] = { key: 'custom', label: 'Custom', from: from, to: to };
+        render();
+      });
     });
-    var ps = $('#product-search');
-    if (ps) ps.addEventListener('input', function () {
-      state.productSearch = ps.value;
-      var pos = ps.selectionStart;
-      render();
-      var el = $('#product-search'); el.focus(); el.setSelectionRange(pos, pos);
-    });
-    var sf = $('#settings-form');
+    var sf = doc.getElementById('settings-form');
     if (sf) sf.addEventListener('submit', function (e) {
       e.preventDefault();
-      var stages = sf.elements.stages.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
-      if (!stages.length) { toast('Add at least one pipeline stage'); return; }
+      var lines = function (name) { return sf.elements[name].value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
+      var stages = lines('stages'), obs = lines('onboardingStages');
+      if (!stages.length || !obs.length) { ui.toast('Add at least one stage in each list', 'bad'); return; }
+      var num = function (name, d) { var v = Number(sf.elements[name].value); return v > 0 ? v : d; };
       S.updateSettings({
-        businessName: sf.elements.businessName.value.trim() || 'My Business',
-        ownerName: sf.elements.ownerName.value.trim(),
-        phone: sf.elements.phone.value.trim(),
-        email: sf.elements.email.value.trim(),
-        gstin: sf.elements.gstin.value.trim().toUpperCase(),
-        industry: sf.elements.industry.value,
-        address: sf.elements.address.value.trim(),
-        currency: sf.elements.currency.value,
-        countryCode: sf.elements.countryCode.value.trim(),
-        taxRate: Number(sf.elements.taxRate.value) || 0,
-        invoicePrefix: sf.elements.invoicePrefix.value.trim(),
-        stages: stages,
-        invoiceTerms: sf.elements.invoiceTerms.value.trim(),
+        businessName: sf.elements.businessName.value.trim() || 'My Business', ownerName: sf.elements.ownerName.value.trim(),
+        phone: sf.elements.phone.value.trim(), email: sf.elements.email.value.trim(), gstin: sf.elements.gstin.value.trim().toUpperCase(),
+        industry: sf.elements.industry.value, address: sf.elements.address.value.trim(), currency: sf.elements.currency.value,
+        countryCode: sf.elements.countryCode.value.trim(), taxRate: Number(sf.elements.taxRate.value) || 0,
+        invoicePrefix: sf.elements.invoicePrefix.value.trim(), receiptPrefix: sf.elements.receiptPrefix.value.trim(),
+        invoiceTerms: sf.elements.invoiceTerms.value.trim(), stages: stages, onboardingStages: obs,
+        onboardingDays: num('onboardingDays', 3), atRiskDays: num('atRiskDays', 60), lostDays: num('lostDays', 180),
       });
-      toast('Settings saved');
+      ui.toast('Settings saved', 'good');
       render();
     });
+    var shf = doc.getElementById('sheets-form');
+    if (shf) shf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var url = shf.elements.sheetsUrl.value.trim();
+      if (url && !SH.validUrl(url)) { ui.toast('That is not an Apps Script web app URL. It should end with /exec', 'bad'); return; }
+      S.updateSettings({ sheetsUrl: url, sheetsAuto: shf.elements.sheetsAuto.checked });
+      ui.toast('Google Sheets link saved', 'good');
+      render();
+    });
+    var al = doc.getElementById('f-autolock');
+    if (al) al.addEventListener('change', function () { S.updateSettings({ autoLockMin: Number(al.value) }); ui.toast('Auto-lock set to ' + al.value + ' minutes'); });
+    var th = doc.getElementById('f-theme');
+    if (th) th.addEventListener('change', function () { lsSet('pg360-theme', th.value); applyTheme(th.value); if (th.value === 'auto') doc.documentElement.removeAttribute('data-theme'); render(); });
     setupDragAndDrop();
-    window.scrollTo(0, scrollY || 0);
+    root.scrollTo(0, scrollY || 0);
   }
 
   function setupDragAndDrop() {
-    var dragId = null;
-    $all('.deal').forEach(function (card) {
-      card.addEventListener('dragstart', function (e) { dragId = card.getAttribute('data-id'); card.classList.add('dragging'); e.dataTransfer.setData('text/plain', dragId); });
+    var drag = null;
+    doc.querySelectorAll('[data-drag]').forEach(function (card) {
+      card.addEventListener('dragstart', function (e) {
+        drag = { kind: card.getAttribute('data-drag'), id: card.getAttribute('data-id') };
+        card.classList.add('dragging');
+        try { e.dataTransfer.setData('text/plain', drag.id); e.dataTransfer.effectAllowed = 'move'; } catch (x) { /* old browsers */ }
+      });
       card.addEventListener('dragend', function () { card.classList.remove('dragging'); });
     });
-    $all('.col').forEach(function (col) {
-      col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('drop'); });
+    doc.querySelectorAll('[data-drop]').forEach(function (col) {
+      col.addEventListener('dragover', function (e) { if (drag && drag.kind === col.getAttribute('data-drop')) { e.preventDefault(); col.classList.add('drop'); } });
       col.addEventListener('dragleave', function () { col.classList.remove('drop'); });
       col.addEventListener('drop', function (e) {
         e.preventDefault();
         col.classList.remove('drop');
-        var id = dragId || e.dataTransfer.getData('text/plain');
-        var stage = col.getAttribute('data-stage');
-        if (id && stage !== 'Other') {
-          S.upsert('deals', { id: id, stage: stage });
-          toast('Moved to ' + stage + (isWon(stage) ? ' 🎉' : ''));
-          render();
+        if (!drag) return;
+        if (drag.kind === 'deal') {
+          var stage = col.getAttribute('data-stage');
+          var d = S.get('deals', drag.id);
+          if (d && stage !== 'Other' && d.stage !== stage) {
+            var was = d.stage;
+            S.upsert('deals', { id: d.id, stage: stage });
+            if (ui.isWon(stage) && !ui.isWon(was)) F.dealWon(d.id); else ui.toast('Moved to ' + stage);
+            render();
+          }
+        } else if (drag.kind === 'ob') {
+          F.moveOnboarding(drag.id, Number(col.getAttribute('data-index')) >= S.settings().onboardingStages.length ? S.settings().onboardingStages.length : Number(col.getAttribute('data-index')));
         }
+        drag = null;
       });
     });
   }
 
-  /* ---------- actions ---------- */
+  /* ---------- quick search (Ctrl/Cmd + K) ---------- */
+  function quickSearch() {
+    if (!S.ready()) return;
+    ui.openModal('Find anything', '<label class="search search-lg">' + icon('search') + '<input id="qs-input" type="search" placeholder="Customer name, phone, invoice or receipt number" autocomplete="off" aria-label="Search"></label><ul class="qs-results" id="qs-results"></ul>');
+    var input = doc.getElementById('qs-input');
+    var box = doc.getElementById('qs-results');
+    function draw() {
+      var q = input.value.trim().toLowerCase();
+      var items = [];
+      S.list('customers').forEach(function (c) {
+        if (!q || [c.name, c.company, c.phone, c.city].join(' ').toLowerCase().indexOf(q) !== -1) items.push({ href: '#/customers/' + c.id, html: ui.avatar(c, 'xs') + '<span><b>' + esc(c.name) + '</b><small>' + esc([c.company, c.city, c.phone].filter(Boolean).join(' · ')) + '</small></span><em>Journey</em>' });
+      });
+      if (q) S.list('invoices').forEach(function (i) {
+        if (String(i.number).toLowerCase().indexOf(q) !== -1) items.push({ href: '#/invoices/' + i.id, html: '<span class="pay-ic">' + icon('file') + '</span><span><b>' + esc(i.number) + '</b><small>' + esc(S.customerName(i.customerId)) + '</small></span><em>Invoice</em>' });
+      });
+      box.innerHTML = items.slice(0, 8).map(function (it, k) { return '<li><a href="' + it.href + '" class="' + (k === 0 ? 'first' : '') + '">' + it.html + '</a></li>'; }).join('') || '<li class="muted pad">No match.</li>';
+    }
+    input.addEventListener('input', draw);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { var a = box.querySelector('a'); if (a) { e.preventDefault(); ui.closeModal(); go(a.getAttribute('href')); } }
+    });
+    box.addEventListener('click', function (e) { if (e.target.closest('a')) ui.closeModal(); });
+    draw();
+  }
 
-  var ACTIONS = {
-    'close-modal': closeModal,
-    'new-customer': function () { editCustomer(null, function (rec) { location.hash = '#/customers/' + rec.id; }); },
-    'edit-customer': function (el) { editCustomer(el.dataset.id); },
-    'new-deal': function (el) { editDeal(null, el.dataset.id ? { customerId: el.dataset.id } : {}); },
-    'edit-deal': function (el) { editDeal(el.dataset.id); },
-    'new-task': function (el) { editTask(null, el.dataset.id ? { customerId: el.dataset.id } : {}); },
-    'edit-task': function (el, e) { if (e.target.closest('a')) return; editTask(el.dataset.id); },
-    'toggle-task': function (el) {
-      S.upsert('tasks', { id: el.dataset.id, done: el.checked });
-      toast(el.checked ? 'Task completed ✓' : 'Task reopened');
-      render();
-    },
-    'new-invoice': function (el) { editInvoice(null, el.dataset.id ? { customerId: el.dataset.id } : {}); },
-    'edit-invoice': function (el) { editInvoice(el.dataset.id); },
-    'mark-paid': function (el) { S.upsert('invoices', { id: el.dataset.id, status: 'Paid', paidOn: U.todayISO() }); toast('Marked as paid'); render(); },
-    'mark-sent': function (el) { S.upsert('invoices', { id: el.dataset.id, status: 'Sent' }); toast('Marked as sent'); render(); },
+  /* ---------- helpers for actions ---------- */
+  function openLink(url) {
+    var a = doc.createElement('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    doc.body.appendChild(a); a.click(); a.remove();
+  }
+  function csv(name, rows, cols) { ui.download(name + '-' + U.todayISO() + '.csv', '﻿' + U.toCSV(rows, cols), 'text/csv'); }
+
+  function changePasscode() {
+    var html = '<form id="pc-form" class="form-grid">' +
+      ui.fieldHtml({ name: 'cur', label: 'Current passcode', type: 'password', required: true, full: true, autocomplete: 'current-password' }) +
+      ui.fieldHtml({ name: 'next', label: 'New passcode', type: 'password', required: true, autocomplete: 'new-password' }) +
+      ui.fieldHtml({ name: 'next2', label: 'Repeat new passcode', type: 'password', required: true, autocomplete: 'new-password' }) +
+      '<p class="full lock-error" id="pc-err" role="alert"></p><div class="form-actions full"><span class="spacer"></span><button type="button" class="btn" data-action="close-modal">Cancel</button><button class="btn btn-primary" type="submit">Change passcode</button></div></form>';
+    ui.openModal('Change passcode', html);
+    var f = doc.getElementById('pc-form');
+    var err = doc.getElementById('pc-err');
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var bad = SEC.checkPasscode(f.elements.next.value);
+      if (bad) { err.textContent = bad; return; }
+      if (f.elements.next.value !== f.elements.next2.value) { err.textContent = 'New passcodes do not match.'; return; }
+      err.textContent = 'Checking…';
+      SEC.seal(session, { check: 1 }).then(function (probe) { return SEC.open(probe, f.elements.cur.value); }).then(function () {
+        return SEC.createSession(f.elements.next.value);
+      }).then(function (sess) {
+        session = sess;
+        return flush();
+      }).then(function () {
+        ui.closeModal();
+        ui.toast('Passcode changed. Download a fresh backup.', 'good');
+      }).catch(function (x) { err.textContent = x.code === 'BAD_PASSCODE' ? 'Current passcode is wrong.' : x.message; });
+    });
+  }
+
+  function importBackup() {
+    ui.pickFile('.json,application/json', function (text) {
+      var data;
+      try { data = JSON.parse(text); } catch (e) { ui.toast('This file is not a backup', 'bad'); return; }
+      var open = SEC.isVault(data)
+        ? ui.askPasscode('Encrypted backup', 'Enter the passcode that was in use when this backup was made.').then(function (p) {
+          if (p == null) return null;
+          return SEC.open(data, p).then(function (r) { return r.data; });
+        })
+        : Promise.resolve(data);
+      open.then(function (plain) {
+        if (!plain) return;
+        if (!plain.settings) throw new Error('This file is not a Prime Growth 360 backup.');
+        return ui.ask('Restoring replaces ALL current data with the backup. It will be protected by your current passcode.', { title: 'Restore backup?', danger: true, ok: 'Restore' }).then(function (yes) {
+          if (!yes) return;
+          S.replaceAll(plain);
+          ui.toast('Backup restored', 'good');
+          go('#/dashboard');
+        });
+      }).catch(function (x) { ui.toast(x.code === 'BAD_PASSCODE' ? 'Wrong passcode for this backup' : x.message, 'bad'); });
+    });
+  }
+
+  /* ---------- actions ---------- */
+  var A = {
+    'close-modal': ui.closeModal,
+    'new-customer': function () { F.editCustomer(null, function (rec) { go('#/customers/' + rec.id); }); },
+    'edit-customer': function (el) { F.editCustomer(el.dataset.id); },
+    'new-deal': function (el) { F.editDeal(null, el.dataset.customer ? { customerId: el.dataset.customer } : {}); },
+    'edit-deal': function (el) { F.editDeal(el.dataset.id); },
+    'new-task': function (el) { F.editTask(null, el.dataset.customer ? { customerId: el.dataset.customer } : {}); },
+    'edit-task': function (el, e) { if (e.target.closest('a')) return false; F.editTask(el.dataset.id); },
+    'toggle-task': function (el) { S.upsert('tasks', { id: el.dataset.id, done: el.checked }); ui.toast(el.checked ? 'Follow-up done' : 'Follow-up reopened', 'good'); render(); },
+    'new-invoice': function (el) { F.editInvoice(null, el.dataset.customer ? { customerId: el.dataset.customer } : {}); },
+    'edit-invoice': function (el) { F.editInvoice(el.dataset.id); },
+    'mark-sent': function (el) { S.upsert('invoices', { id: el.dataset.id, status: 'Sent' }); ui.toast('Now an issued invoice', 'good'); render(); },
+    'new-payment': function (el) { F.editPayment(null, { customerId: el.dataset.customer || '', invoiceId: el.dataset.invoice || '' }); },
+    'edit-payment': function (el) { F.editPayment(el.dataset.id); },
     'share-invoice': function (el) {
       var inv = S.get('invoices', el.dataset.id);
       var c = S.get('customers', inv.customerId) || {};
       var s = S.settings();
-      var msg = 'Hello ' + (c.name || '') + ',\n\nPlease find details of ' + (inv.status === 'Quotation' ? 'quotation ' : 'invoice ') + inv.number +
-        ' from ' + s.businessName + '.\nAmount: ' + money(invoiceTotal(inv)) + (inv.dueDate ? '\nDue date: ' + U.formatDate(inv.dueDate) : '') + '\n\nThank you!';
-      window.open('https://wa.me/' + U.waPhone(c.phone, s.countryCode) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
-      S.upsert('activities', { customerId: inv.customerId, type: 'WhatsApp', note: 'Shared ' + inv.number + ' (' + money(invoiceTotal(inv)) + ')', date: U.todayISO() });
+      var st = U.invoiceState(inv, S.list('payments'));
+      var msg = 'Hello ' + (c.name || '') + ',\n\n' + (inv.status === 'Quotation' ? 'Quotation ' : 'Invoice ') + inv.number + ' from ' + s.businessName +
+        '\nAmount: ' + ui.money(st.total) + (st.paid ? '\nPaid: ' + ui.money(st.paid) + '\nBalance: ' + ui.money(st.balance) : '') + (inv.dueDate ? '\nDue date: ' + U.formatDate(inv.dueDate) : '') + '\n\nThank you!';
+      openLink('https://wa.me/' + U.waPhone(c.phone, s.countryCode) + '?text=' + encodeURIComponent(msg));
+      S.upsert('activities', { customerId: inv.customerId, type: 'WhatsApp', note: 'Shared ' + inv.number + ' (' + ui.money(st.total) + ')', date: U.todayISO() });
     },
-    print: function () { window.print(); },
-    'new-product': function () { editProduct(null); },
-    'edit-product': function (el) { editProduct(el.dataset.id); },
-    'log-activity': function (el) {
-      if (!S.list('customers').length) { toast('Add a contact first'); editCustomer(null); return; }
-      logActivity(el.dataset.id);
+    'share-receipt': function (el) {
+      var p = S.get('payments', el.dataset.id);
+      var c = S.get('customers', p.customerId) || {};
+      var s = S.settings();
+      var inv = p.invoiceId && S.get('invoices', p.invoiceId);
+      var msg = 'Hello ' + (c.name || '') + ',\n\nWe have received ' + ui.money(p.amount) + ' on ' + U.formatDate(p.date) + ' by ' + p.mode + (p.reference ? ' (ref ' + p.reference + ')' : '') +
+        (inv ? ' against ' + inv.number + '. Balance now ' + ui.money(U.invoiceState(inv, S.list('payments')).balance) : '') + '.\n\nThank you,\n' + s.businessName;
+      openLink('https://wa.me/' + U.waPhone(c.phone, s.countryCode) + '?text=' + encodeURIComponent(msg));
     },
-    'delete-activity': function (el) { if (confirm('Delete this interaction?')) { S.remove('activities', el.dataset.id); render(); } },
-    'customer-type': function (el) { state.customerType = el.dataset.type; render(); },
+    print: function () { try { root.print(); } catch (e) { ui.toast('Printing is not available here'); } },
+    'new-product': function () { F.editProduct(null); },
+    'edit-product': function (el) { F.editProduct(el.dataset.id); },
+    'log-activity': function (el) { F.logActivity(el.dataset.customer); },
+    'delete-activity': function (el) { ui.ask('Delete this interaction?', { danger: true, ok: 'Delete' }).then(function (y) { if (y) { S.remove('activities', el.dataset.id); render(); } }); },
+    'customer-seg': function (el) { state.customerSeg = el.dataset.seg; render(); },
     'task-filter': function (el) { state.taskFilter = el.dataset.filter; render(); },
     'invoice-filter': function (el) { state.invoiceFilter = el.dataset.filter; render(); },
+    'pay-mode': function (el) { state.payMode = el.dataset.mode; render(); },
+    'journey-tab': function (el) { state.journeyTab = el.dataset.tab; render(); },
+    'ob-view': function (el) { state.obView = el.dataset.view; render(); },
+    range: function (el) { state.ranges[el.dataset.scope] = U.dateRange(el.dataset.key); render(); },
+    'start-onboarding': function (el) { F.startOnboarding(el.dataset.customer || ''); },
+    'edit-onboarding': function (el) { F.editOnboarding(el.dataset.id); },
+    'ob-next': function (el) { F.moveOnboarding(el.dataset.id); },
+    'ob-block': function (el) {
+      var o = S.get('onboardings', el.dataset.id);
+      var p = U.onboardingProgress(o);
+      if (p.complete) return;
+      var copy = JSON.parse(JSON.stringify(o));
+      var sg = copy.stages[p.index];
+      sg.status = sg.status === 'Blocked' ? 'In progress' : 'Blocked';
+      sg.start = sg.start || U.todayISO();
+      S.upsert('onboardings', copy);
+      ui.toast(sg.status === 'Blocked' ? sg.name + ' marked blocked' : sg.name + ' unblocked');
+      render();
+    },
     'export-customers': function () {
-      var cols = ['name', 'company', 'phone', 'email', 'type', 'source', 'city', 'gstin', 'address', 'tags', 'notes'];
-      download('contacts-' + U.todayISO() + '.csv', U.toCSV(S.list('customers'), cols), 'text/csv');
+      var c = V.ctx();
+      csv('customers', c.customers.map(function (cu) { var st = c.stats[cu.id]; return Object.assign({}, cu, { segment: st.segment, orders: st.orders, billed: st.billed, collected: st.collected, due: st.due, lastPurchase: st.last }); }),
+        ['name', 'company', 'phone', 'email', 'type', 'source', 'city', 'gstin', 'address', 'tags', 'notes', 'segment', 'orders', 'billed', 'collected', 'due', 'lastPurchase']);
+    },
+    'export-invoices': function () {
+      var pays = S.list('payments');
+      csv('invoices', S.list('invoices').map(function (i) {
+        var t = U.invoiceTotals(i.items, i.taxRate, i.discount), st = U.invoiceState(i, pays);
+        return { number: i.number, customer: S.customerName(i.customerId), date: i.date, dueDate: i.dueDate, status: st.status, subtotal: t.subtotal, discount: t.discount, taxRate: i.taxRate, tax: t.tax, total: t.total, paid: st.paid, balance: st.balance };
+      }), ['number', 'customer', 'date', 'dueDate', 'status', 'subtotal', 'discount', 'taxRate', 'tax', 'total', 'paid', 'balance']);
+    },
+    'export-payments': function () {
+      var r = state.ranges.pay;
+      csv('payments', S.list('payments').filter(function (p) { return U.inRange(p.date, r); }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).map(function (p) {
+        var inv = p.invoiceId && S.get('invoices', p.invoiceId);
+        return { date: p.date, customer: S.customerName(p.customerId), invoice: inv ? inv.number : 'Advance', amount: p.amount, mode: p.mode, reference: p.reference, note: p.note };
+      }), ['date', 'customer', 'invoice', 'amount', 'mode', 'reference', 'note']);
+    },
+    'export-sales': function () {
+      var rows = (state._salesRows || []).map(function (x) { return { period: x.title, invoices: x.n, billed: x.a, payments: x.np, collected: x.b }; });
+      csv('sales-register', rows, ['period', 'invoices', 'billed', 'payments', 'collected']);
     },
     'import-customers': function () {
-      pickFile('.csv,text/csv', function (text) {
+      ui.pickFile('.csv,text/csv', function (text) {
         var rows = U.parseCSV(text);
-        // Accept common header spellings from Excel / Google Contacts exports.
         var map = { name: ['name', 'full name', 'customer name', 'contact name'], company: ['company', 'business', 'organization', 'firm'], phone: ['phone', 'mobile', 'phone number', 'contact', 'mobile number'], email: ['email', 'e-mail', 'email address'], city: ['city', 'location'], type: ['type'], source: ['source', 'lead source'], gstin: ['gstin', 'gst', 'gst no'], address: ['address'], tags: ['tags', 'labels'], notes: ['notes', 'remarks'] };
         var recs = rows.map(function (r) {
           var lower = {};
           Object.keys(r).forEach(function (k) { lower[k.toLowerCase()] = r[k]; });
           var o = {};
-          Object.keys(map).forEach(function (k) {
-            for (var i = 0; i < map[k].length; i++) if (lower[map[k][i]]) { o[k] = lower[map[k][i]]; break; }
-          });
-          if (CUSTOMER_TYPES.indexOf(o.type) === -1) o.type = 'Lead';
+          Object.keys(map).forEach(function (k) { for (var i = 0; i < map[k].length; i++) if (lower[map[k][i]]) { o[k] = lower[map[k][i]]; break; } });
+          if (F.CUSTOMER_TYPES.indexOf(o.type) === -1) o.type = 'Lead';
           return o;
         }).filter(function (o) { return o.name; });
-        if (!recs.length) { toast('No rows with a "name" column were found'); return; }
+        if (!recs.length) { ui.toast('No rows with a "Name" column were found', 'bad'); return; }
         S.bulkInsert('customers', recs);
-        toast('Imported ' + recs.length + ' contacts');
+        ui.toast('Imported ' + recs.length + ' contacts', 'good');
         render();
       });
     },
-    'export-invoices': function () {
-      var rows = S.list('invoices').map(function (i) {
-        var t = U.invoiceTotals(i.items, i.taxRate, i.discount);
-        return { number: i.number, customer: S.customerName(i.customerId), date: i.date, dueDate: i.dueDate, status: invoiceStatus(i), subtotal: t.subtotal, discount: t.discount, taxRate: i.taxRate, tax: t.tax, total: t.total };
-      });
-      download('invoices-' + U.todayISO() + '.csv', U.toCSV(rows, ['number', 'customer', 'date', 'dueDate', 'status', 'subtotal', 'discount', 'taxRate', 'tax', 'total']), 'text/csv');
-    },
-    'export-backup': function () { download('prime-growth-360-backup-' + U.todayISO() + '.json', S.exportJSON(), 'application/json'); toast('Backup downloaded'); },
-    'import-backup': function () {
-      pickFile('.json,application/json', function (text) {
-        if (!confirm('Restoring will replace ALL current data with the backup. Continue?')) return;
-        try { S.importJSON(text); toast('Backup restored'); render(); } catch (err) { alert(err.message); }
+    'export-backup': function () {
+      flush().then(function () { return SEC.seal(session, S.snapshot()); }).then(function (v) {
+        return ui.download('prime-growth-360-backup-' + U.todayISO() + '.json', JSON.stringify(v), 'application/json').then(function (ok) { if (ok) ui.toast('Encrypted backup saved', 'good'); });
       });
     },
+    'import-backup': importBackup,
     'seed-demo': function () {
-      if (!S.isEmpty() && !confirm('Add demo records alongside your existing data?')) return;
-      S.seedDemo(); toast('Demo data loaded'); render();
+      var go2 = function () { S.seedDemo(); ui.toast('Demo data loaded', 'good'); go('#/dashboard'); };
+      if (S.isEmpty()) go2();
+      else ui.ask('Demo records will be added next to your own data.', { title: 'Add demo data?', ok: 'Add demo data' }).then(function (y) { if (y) go2(); });
     },
     'reset-data': function () {
-      if (confirm('Erase ALL contacts, deals, tasks, invoices and settings from this browser?') && confirm('Are you absolutely sure? Download a backup first if unsure.')) {
-        S.reset(); toast('All data erased'); location.hash = '#/dashboard'; render();
-      }
+      ui.ask('Every customer, payment, invoice and setting on this device will be erased. Your passcode stays the same.', { title: 'Erase all data?', danger: true, ok: 'Erase everything', typeToConfirm: 'ERASE' }).then(function (y) {
+        if (!y) return;
+        S.reset(); ui.toast('All data erased'); go('#/dashboard');
+      });
     },
     'apply-industry': function () {
-      var sel = $('#settings-form').elements.industry.value;
-      $('#settings-form').elements.stages.value = S.INDUSTRY_PRESETS[sel].join('\n');
-      toast('Stages for ' + sel + ' filled in — click Save');
+      var f = doc.getElementById('settings-form');
+      var sel = f.elements.industry.value;
+      f.elements.stages.value = S.INDUSTRY_PRESETS[sel].join('\n');
+      f.elements.onboardingStages.value = (S.ONBOARDING_PRESETS[sel] || S.ONBOARDING_PRESETS.General).join('\n');
+      ui.toast('Stages for ' + sel + ' filled in. Click Save.');
     },
-    'toggle-nav': function () { document.body.classList.toggle('nav-open'); },
+    'toggle-nav': function () { doc.body.classList.toggle('nav-open'); },
+    lock: function () { lock(); },
+    'change-passcode': changePasscode,
+    privacy: function () {
+      var on = doc.body.classList.toggle('privacy');
+      lsSet('pg360-privacy', on ? '1' : '0');
+      ui.toast(on ? 'Amounts hidden' : 'Amounts visible');
+    },
+    'copy-script': function () {
+      var ta = doc.getElementById('sheets-script');
+      var done = function () { ui.toast('Script copied', 'good'); };
+      if (root.navigator.clipboard && root.navigator.clipboard.writeText) root.navigator.clipboard.writeText(ta.value).then(done, function () { ta.select(); ui.toast('Press Ctrl+C to copy'); });
+      else { ta.select(); try { doc.execCommand('copy'); done(); } catch (e) { ui.toast('Press Ctrl+C to copy'); } }
+    },
+    'new-token': function () {
+      ui.ask('The old token stops working. You will need to paste the new script into Apps Script and deploy again.', { title: 'Create a new token?', ok: 'New token' }).then(function (y) {
+        if (y) { S.updateSettings({ sheetsToken: SEC.token() }); render(); }
+      });
+    },
+    'sync-now': function () { runSync(false); },
+    jump: function (el) { var t = doc.getElementById(el.dataset.to); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    'quick-search': quickSearch,
   };
 
-  document.addEventListener('click', function (e) {
+  doc.addEventListener('click', function (e) {
     var el = e.target.closest('[data-action]');
-    if (el && ACTIONS[el.dataset.action]) {
-      if (el.type === 'checkbox') { ACTIONS[el.dataset.action](el, e); return; }
-      e.preventDefault();
-      ACTIONS[el.dataset.action](el, e);
+    if (el && A[el.dataset.action]) {
+      if (el.type === 'checkbox') { A[el.dataset.action](el, e); return; }
+      if (A[el.dataset.action](el, e) !== false) e.preventDefault();
       return;
     }
-    if (e.target.closest('a')) { document.body.classList.remove('nav-open'); return; }
+    if (e.target.closest('a')) { doc.body.classList.remove('nav-open'); return; }
     var row = e.target.closest('[data-href]');
-    if (row) location.hash = row.getAttribute('data-href');
+    if (row && !e.target.closest('button, input, select, textarea, label')) go(row.getAttribute('data-href'));
   });
 
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && modalRoot.innerHTML) closeModal();
+  doc.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && doc.getElementById('modal-root').innerHTML) ui.closeModal();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); quickSearch(); }
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-href][tabindex]')) go(e.target.getAttribute('data-href'));
   });
 
-  window.addEventListener('hashchange', function () { document.body.classList.remove('nav-open'); window.scrollTo(0, 0); render(); });
+  root.addEventListener('hashchange', function () { doc.body.classList.remove('nav-open'); ui.closeModal(); root.scrollTo(0, 0); render(); });
+  FX.tilt(doc);
 
-  render();
-})();
+  function logoSvg() {
+    return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="62 17" transform="rotate(-60 16 16)"/><path d="M10 21l4.5-5 3 3L23 12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 12h4v4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  doc.querySelectorAll('[data-logo]').forEach(function (n) { n.innerHTML = logoSvg(); });
+
+  /* ---------- boot ---------- */
+  root.CRM.app = { render: render, go: go, theme: theme, lock: lock };
+
+  function boot() {
+    if (!SEC.available()) {
+      doc.body.innerHTML = '<div class="fatal"><h1>Secure storage is not available</h1><p>Please open Prime Growth 360 in an up-to-date Chrome, Edge, Firefox or Safari, over https:// or from a file on your computer.</p></div>';
+      return;
+    }
+    var vault = readVault();
+    if (vault && SEC.isVault(vault)) { showLock('unlock'); return; }
+    var legacy = null;
+    var raw = lsGet(LEGACY_KEY);
+    if (raw) { try { legacy = JSON.parse(raw); } catch (e) { legacy = null; } }
+    showLock('create', legacy);
+  }
+
+  // Make sure a Sheets token exists for new vaults.
+  var _init = S.init;
+  S.init = function (data) { _init(data); if (!S.settings().sheetsToken) S.settings().sheetsToken = SEC.token(); };
+
+  boot();
+})(window);
