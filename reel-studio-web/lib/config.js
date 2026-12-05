@@ -8,8 +8,8 @@ function int(name, def) {
 }
 
 function packs() {
-  // PACKS="starter:10:499,pro:30:1299,agency:100:3999"  (id:reels:price in rupees)
-  const raw = process.env.PACKS || 'starter:10:499,pro:30:1299,agency:100:3999';
+  // PACKS="starter:10:1500,pro:15:2000,agency:50:5000"  (id:reels:price in rupees)
+  const raw = process.env.PACKS || 'starter:10:1500,pro:15:2000,agency:50:5000';
   return raw.split(',').map((p) => {
     const [id, reels, rupees] = p.split(':');
     return { id: id.trim(), reels: Number(reels), rupees: Number(rupees) };

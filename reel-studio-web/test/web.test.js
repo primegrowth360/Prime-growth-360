@@ -102,7 +102,7 @@ test('pages and signup / login', async () => {
   assert.strictEqual(home.status, 200);
   const html = await home.text();
   assert.match(html, /Pricing/);
-  assert.match(html, /₹499/);
+  assert.match(html, /₹1,500/);
   for (const p of ['/terms', '/privacy', '/refund', '/contact']) assert.strictEqual((await c.req(p)).status, 200, p);
   assert.strictEqual((await c.req('/app')).headers.get('location'), '/login');
 
@@ -204,7 +204,7 @@ test('Razorpay order, checkout verify and webhook add credits once', async () =>
   await c.signup('buyer@example.com');
   assert.strictEqual((await c.req('/buy')).status, 200);
   const o = await (await c.req('/api/pay/order', { method: 'POST', json: { pack: 'starter' } })).json();
-  assert.strictEqual(o.amount, 49900);
+  assert.strictEqual(o.amount, 150000);
   assert.match(o.orderId, /^order_/);
   assert.strictEqual((await c.req('/api/pay/order', { method: 'POST', json: { pack: 'nope' } })).status, 400);
 
@@ -232,7 +232,7 @@ test('Razorpay order, checkout verify and webhook add credits once', async () =>
   const good = crypto.createHmac('sha256', WEBHOOK).update(body).digest('hex');
   assert.strictEqual((await hook(good)).status, 200);
   assert.strictEqual((await hook(good)).status, 200);
-  assert.strictEqual(userRow('buyer@example.com').credits, 40);
+  assert.strictEqual(userRow('buyer@example.com').credits, 25);
 });
 
 test('admin can see stats and give credits; others cannot', async () => {
