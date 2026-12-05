@@ -171,6 +171,11 @@ function hookEvent(plan, style) {
 function buildAss(plan, style) {
   let out = header(style);
   out += hookEvent(plan, style);
+  if (plan.watermark) {
+    // Free-plan watermark: small, semi-transparent, top right, whole video.
+    out += dialogue(5, 0, plan.duration || 36000, 'Caption',
+      `{\\an9\\pos(${W - 40},110)\\fnPoppins\\fs34\\b1\\fscx100\\c&HFFFFFF&\\alpha&H50&\\bord2\\shad0}${esc(plan.watermark)}`);
+  }
   for (const chunk of plan.chunks) {
     if (!chunk.words || !chunk.words.length) continue;
     const ch = { ...chunk };

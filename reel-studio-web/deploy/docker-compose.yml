@@ -1,0 +1,35 @@
+# Run on a server:  cd reel-studio-web/deploy && cp ../.env.example .env && (edit .env) && docker compose up -d --build
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: reel-studio-web/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      TRUST_PROXY: "1"
+      COOKIE_SECURE: "1"
+    volumes:
+      - reel-data:/data
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [web]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  reel-data:
+  caddy-data:
+  caddy-config:

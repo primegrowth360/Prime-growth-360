@@ -34,7 +34,7 @@ function run(bin, args, { cwd, onTime, signal, stallMs = 120_000 } = {}) {
     const child = spawn(bin, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stderr = '';
     let stdout = '';
-    // Watchdog: ffmpeg prints progress all the time; silence for stallMs means it is stuck.
+    // Watchdog: no progress for stallMs means ffmpeg is stuck.
     let stalled = false;
     let timer = null;
     const arm = () => {
@@ -49,17 +49,23 @@ function run(bin, args, { cwd, onTime, signal, stallMs = 120_000 } = {}) {
       signal.addEventListener('abort', onAbort, { once: true });
     }
     child.stdout.on('data', (d) => { stdout += d.toString(); arm(); });
+    // A stuck ffmpeg keeps printing the same stats line ("time=N/A" or a time
+    // that does not move), so only real progress (or other output) re-arms it.
+    let lastTime = -1;
     child.stderr.on('data', (d) => {
-      arm();
       const s = d.toString();
       stderr += s;
       if (stderr.length > 2_000_000) stderr = stderr.slice(-1_000_000);
-      if (onTime) {
-        const m = /time=(\d+):(\d+):(\d+(?:\.\d+)?)/g;
-        let last;
-        let x;
-        while ((x = m.exec(s))) last = x;
-        if (last) onTime(+last[1] * 3600 + +last[2] * 60 + +last[3]);
+      const m = /time=(\d+):(\d+):(\d+(?:\.\d+)?)/g;
+      let last;
+      let x;
+      while ((x = m.exec(s))) last = x;
+      if (last) {
+        const t = +last[1] * 3600 + +last[2] * 60 + +last[3];
+        if (t > lastTime) { lastTime = t; arm(); }
+        if (onTime) onTime(t);
+      } else if (!/time=N\/A|speed=N\/A|frame=\s*\d+/.test(s)) {
+        arm();
       }
     });
     child.on('error', (e) => clearTimeout(timer) || reject(new FFmpegError(`Could not start ${bin}: ${e.message}`, stderr)));

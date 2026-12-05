@@ -208,3 +208,11 @@ test('watchdog kills a process that stops printing', { skip: process.platform ==
   await assert.rejects(run('sleep', ['5'], { stallMs: 300 }), /atki gayu/);
   assert.ok(Date.now() - t0 < 3000);
 });
+
+test('watchdog kills a process that repeats the same progress line', async () => {
+  const { run } = require('../../src/pipeline/ffmpeg');
+  const stuck = "setInterval(() => process.stderr.write('frame=  10 fps=0 time=00:00:01.00 speed=0x\\r'), 50)";
+  await assert.rejects(run(process.execPath, ['-e', stuck], { stallMs: 600 }), /atki gayu/);
+  const moving = "let t=0; const i=setInterval(() => { t++; process.stderr.write(`time=00:00:0${t}.00\\r`); if (t>=8) { clearInterval(i); } }, 150)";
+  await run(process.execPath, ['-e', moving], { stallMs: 600 });
+});

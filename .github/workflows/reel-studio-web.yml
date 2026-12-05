@@ -1,0 +1,44 @@
+name: Reel Studio Web
+
+on:
+  push:
+    paths:
+      - 'reel-studio-web/**'
+      - 'reel-studio-desktop/src/**'
+      - 'reel-studio-desktop/package*.json'
+      - '.github/workflows/reel-studio-web.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install render engine
+        working-directory: reel-studio-desktop
+        run: npm ci --omit=dev
+      - name: Install web app
+        working-directory: reel-studio-web
+        run: npm ci
+      - name: Test
+        working-directory: reel-studio-web
+        run: npm test
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -f reel-studio-web/Dockerfile -t prime-reel-web .
+      - name: Start and check health
+        run: |
+          docker run -d --name web -p 3000:3000 prime-reel-web
+          for i in $(seq 1 30); do curl -fs localhost:3000/healthz && break; sleep 1; done
+          curl -fs localhost:3000/ | grep -q 'Pricing'
+          docker exec web node -e "require('/srv/reel-studio-desktop/src/pipeline/ffmpeg').checkFfmpeg().then(()=>console.log('ffmpeg ok'))"
+          docker logs web

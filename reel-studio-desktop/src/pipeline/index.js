@@ -75,6 +75,9 @@ async function runJob(opts) {
   const info = await probe(input);
   if (!info.hasAudio) throw new Error('Aa video ma audio nathi. Bolta hoy evo video pasand karo.');
   if (!info.duration || info.duration < 1) throw new Error('Video bahu nano che (1 second thi ocho).');
+  if (opts.maxDuration && info.duration > opts.maxDuration + 0.5) {
+    throw new Error(`Video ${Math.round(info.duration)} second no che; aa plan ma vadhu ma vadhu ${opts.maxDuration} second chale.`);
+  }
   log(`Source: ${info.width}x${info.height}, ${info.duration.toFixed(1)} s`);
 
   step('audio');
@@ -115,6 +118,7 @@ async function runJob(opts) {
   const manual = String(opts.brollKeywords || '').split(',').map((s) => s.trim()).filter(Boolean);
   const plan = finalisePlan({ raw, words, duration, style, manualBrollQueries: manual });
   if (!brollWanted) plan.broll = [];
+  if (opts.watermark) plan.watermark = String(opts.watermark).slice(0, 40);
   log(`Plan (${plan.source}): ${plan.chunks.length} captions, ${plan.broll.length} B-roll, ${plan.zooms.length} zooms`);
 
   step('broll');

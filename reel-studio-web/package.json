@@ -1,0 +1,19 @@
+{
+  "name": "reel-studio-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prime Reel Studio online: users upload a raw video and get an edited 9:16 reel.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 test/*.test.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "express": "^5.3.0"
+  }
+}
