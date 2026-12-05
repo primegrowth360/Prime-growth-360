@@ -15,7 +15,7 @@ async function prepareSource({ input, output, segs, jobDir, onTime, signal }) {
   const sel = segs ? selectExpr(segs) : null;
   const graph = [
     `[0:v]fps=${FPS},setsar=1${sel ? `,select='${sel}',setpts=N/${FPS}/TB` : ''},settb=1/${FPS * 512}[v]`,
-    `[0:a]aresample=48000,aformat=channel_layouts=stereo,asetnsamples=n=1600:p=1${sel ? `,aselect='${sel}',asetpts=N/SR/TB` : ''}[a]`,
+    `[0:a]aresample=48000,aformat=channel_layouts=stereo,asetnsamples=n=1600:p=1${sel ? `,aselect='${sel}',asetpts=N/SR/TB` : ''},aformat=sample_fmts=fltp:channel_layouts=stereo[a]`,
   ].join(';\n');
   const script = path.join(jobDir, 'prep.filter');
   fs.writeFileSync(script, graph);
@@ -135,7 +135,7 @@ function buildGraph({ plan, style, duration, srcW, srcH, framing, sounds, musicO
   } else {
     lines.push('[voice]anull[mixed]');
   }
-  lines.push('[mixed]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]');
+  lines.push('[mixed]aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[aout]');
   return { graph: lines.join(';\n'), inputs };
 }
 
@@ -167,7 +167,7 @@ async function renderFinal({ jobDir, source, output, plan, style, duration, srcW
     '-t', f3(duration),
     '-r', String(FPS),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-profile:v', 'high',
-    '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+    '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
     '-movflags', '+faststart',
     output,
   ], { cwd: jobDir, onTime, signal });
