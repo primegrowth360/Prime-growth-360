@@ -142,7 +142,16 @@
   50793,
   50788,
   4579,
-  50784
+  50784,
+  17107,
+  52099,
+  52082,
+  47978,
+  722,
+  52087,
+  31563,
+  45697,
+  723
  ],
  "used_wikimedia_images": [
   "-shopkeeper (32447228825).jpg",
@@ -405,6 +414,21 @@
     50784
    ],
    "images": []
+  },
+  "doctor_weight_loss_5_components_reel": {
+   "videos": [
+    17107,
+    52099,
+    52082,
+    47978,
+    722,
+    52087,
+    31563,
+    45697,
+    723
+   ],
+   "images": [],
+   "note": "organ visuals are procedural CG (scripts/organs.py)"
   }
  }
 }
