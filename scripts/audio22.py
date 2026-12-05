@@ -1,0 +1,134 @@
+"""Energetic EDM/trap-pop bed at 120 BPM (bar = 2 s, so every 4 s lands on a downbeat with the video flash)
++ a DIFFERENT beat SFX every 4 s + whooshes on cuts + caption pops."""
+import numpy as np, soundfile as sf
+from scipy.signal import butter, sosfilt
+import json, os
+WD='c10b'; src=open('scripts/style22.py').read()
+exec(src[src.index('TMAP ='):src.index('END =')])
+SEG=None; exec(src[src.index('SEG = ['):src.index('_ids =')])
+exec(src[src.index('CAPS_SRC = ['):src.index('def captions')])
+END=round(TM(99.0),2); sr=44100; D=END; N=int(D*sr); t=np.arange(N)/sr; rng=np.random.default_rng(7)
+def lp(x,f): return sosfilt(butter(2,f,'low',fs=sr,output='sos'),x)
+def hp(x,f): return sosfilt(butter(2,f,'high',fs=sr,output='sos'),x)
+def bp(x,a,b): return sosfilt(butter(2,[a,b],'band',fs=sr,output='sos'),x)
+def hz(m): return 440*2**((m-69)/12)
+def add(buf,x,at,g=1.0):
+    i=int(at*sr); j=min(len(buf),i+len(x))
+    if 0<=i<len(buf) and j>i: buf[i:j]+=x[:j-i]*g
+def nz(x): return x/(np.abs(x).max()+1e-9)
+def env(n,a,d): tt=np.arange(n)/sr; return np.minimum(tt/a,1)*np.exp(-tt*d)
+BPM=120; b=60/BPM; bar=4*b
+def kick(): n=int(.45*sr); tt=np.arange(n)/sr; return np.tanh(3*np.sin(2*np.pi*(48+140*np.exp(-tt*35))*tt)*np.exp(-tt*6))+.3*hp(rng.standard_normal(n),4000)*np.exp(-tt*300)
+def clap(): n=int(.3*sr); tt=np.arange(n)/sr; x=rng.standard_normal(n); e=sum(np.exp(-np.clip(tt-o,0,None)*40)*(tt>=o) for o in (0,.01,.022)); return bp(x,900,8000)*e
+def hat(L=.04): n=int(L*sr); tt=np.arange(n)/sr; return hp(rng.standard_normal(n),8000)*np.exp(-tt*(100 if L<.1 else 18))
+def saw(f,n): tt=np.arange(n)/sr; return sum((2*((f*d*tt+ph)%1)-1) for d,ph in ((1,0),(1.006,.3),(.994,.6)))/3
+def stab(f,L): n=int(L*sr); return lp(saw(f,n),3500)*env(n,.003,9)
+def bass(f,L): n=int(L*sr); tt=np.arange(n)/sr; return np.tanh(2.5*(np.sin(2*np.pi*f*tt)+.4*saw(f,n)))*env(n,.004,7)
+def lead(f,L): n=int(L*sr); tt=np.arange(n)/sr; return lp(saw(f,n)+.5*np.sign(np.sin(2*np.pi*f*2*tt)),5000)*env(n,.005,6)
+K,C=nz(kick()),nz(clap()); Hc,Ho=nz(hat()),nz(hat(.18))
+prog=[[45,48,52],[41,45,48],[48,52,55],[43,47,50]]   # Am F C G
+mus=np.zeros(N)
+for k in range(int(D/bar)+2):
+    t0=k*bar; c=prog[k%4]; drop=True
+    for e in range(4):                                       # four-on-the-floor
+        add(mus,K,t0+e*b,.62 if drop else (.4 if e==0 else 0))
+    if drop:
+        for e in (1,3): add(mus,C,t0+e*b,.36)
+        for e in range(8): add(mus,Ho if e%2 else Hc,t0+e*b/2+(b/2 if False else 0)+(0 if e%2==0 else 0),.07 if e%2 else .05)
+        for e in range(16): add(mus,Hc,t0+e*b/4,.035)
+        for e in range(8): add(mus,bass(hz(c[0]-12+(12 if e in (3,7) else 0)),b/2),t0+e*b/2+b/4,.33)   # off-beat pumping bass
+        for e in (0,1.5,3): 
+            for m in c: add(mus,stab(hz(m+12),.25),t0+e*b,.06)
+        mel=[c[2]+12,c[1]+12,c[0]+12,c[1]+12,c[2]+12,c[0]+24,c[2]+12,c[1]+12]
+        if (k//4)%2==1:
+            for e,m in enumerate(mel): add(mus,lead(hz(m+12),b/2),t0+e*b/2,.04)
+    else:
+        for m in c: add(mus,stab(hz(m+12),.4),t0,.05)
+# sidechain pump
+pump=np.ones(N); 
+for k in range(int(D/b)+1):
+    i=int(k*b*sr); n=int(.22*sr); seg=1-.55*np.exp(-np.arange(n)/sr*14); j=min(N,i+n); pump[i:j]=np.minimum(pump[i:j],seg[:j-i])
+mus*=pump
+def riser(L=1.0): n=int(L*sr); tt=np.arange(n)/sr; return (np.sin(2*np.pi*np.cumsum(200+2200*(tt/L)**2)/sr)*.4+hp(rng.standard_normal(n),3000)*.6)*(tt/L)**2
+
+# cinematic warm pad under the whole track (Am F C G), slow attack
+pad=np.zeros(N)
+for k in range(int(D/bar)+2):
+    c=prog[k%4]; n=int(bar*sr*1.05); tt=np.arange(n)/sr
+    x=sum(np.sin(2*np.pi*hz(m)*tt)+.35*np.sin(2*np.pi*hz(m)*2.003*tt) for m in c)
+    add(pad,x*np.minimum(tt/.6,1)*np.minimum((n/sr-tt)/.3,1),k*bar,1)
+pad=lp(pad,1800); mus+=nz(pad)*.12
+mus*=np.minimum(t/.05,1)*np.clip((D-t)/0.8,0,1)
+v,_=sf.read('c10b/vtight.wav',dtype='float32'); voice=np.zeros(N); voice[:min(N,len(v))]=v[:N]
+e_=lp(np.abs(voice),7)*6; mus*=1-np.clip(e_,0,.25)
+# ---------- 17 different beat SFX, one every 4 s ----------
+def whoosh(L=.35,up=True):
+    n=int(L*sr); x=rng.standard_normal(n); y=np.zeros(n)
+    for i in range(0,n,512):
+        p=i/n; f=300+5000*(p if up else 1-p); y[i:i+512]=bp(x[i:i+512],max(f*.5,80),min(f*1.6,16000))
+    return y*np.sin(np.pi*np.arange(n)/n)**2
+def s_boom(): n=int(1.4*sr); tt=np.arange(n)/sr; return np.tanh(2.5*np.sin(2*np.pi*(35+90*np.exp(-tt*6))*tt))*np.exp(-tt*2.5)+.3*lp(rng.standard_normal(n),2500)*np.exp(-tt*10)
+def s_revcym(): n=int(1.0*sr); tt=np.arange(n)/sr; return (hp(rng.standard_normal(n),5000)*(tt/1.0)**3)
+def s_glitch():
+    y=np.zeros(int(.5*sr))
+    for k in range(8): n=int(.03*sr); f=rng.choice([300,800,1600,2400]); tt=np.arange(n)/sr; y[int(k*.055*sr):int(k*.055*sr)+n]+=np.sign(np.sin(2*np.pi*f*tt))*.6
+    return y
+def s_laser(): n=int(.45*sr); tt=np.arange(n)/sr; return np.sin(2*np.pi*np.cumsum(3000*np.exp(-tt*9)+120)/sr)*np.exp(-tt*6)
+def s_shutter(): n=int(.25*sr); tt=np.arange(n)/sr; x=rng.standard_normal(n); return bp(x,1500,9000)*(np.exp(-tt*80)+.7*np.exp(-np.clip(tt-.07,0,None)*90)*(tt>.07))
+def s_subdrop(): n=int(1.2*sr); tt=np.arange(n)/sr; return np.sin(2*np.pi*np.cumsum(110*np.exp(-tt*2.2)+28)/sr)*np.exp(-tt*1.8)
+def s_whit(): return np.concatenate([whoosh(.4,True)*.8, s_boom()[:int(.6*sr)]])
+def s_snareroll():
+    y=np.zeros(int(.9*sr))
+    for k in range(12): add_=nz(clap())*(.3+.7*k/12); i=int(k*.06*sr); y[i:i+len(add_)][:len(y)-i]+=add_[:len(y)-i]
+    return y
+def s_clang(): n=int(1.2*sr); tt=np.arange(n)/sr; return sum(np.sin(2*np.pi*f*tt)*np.exp(-tt*d) for f,d in ((523,3),(1381,4),(2217,5),(3150,7)))
+def s_tapestop(): n=int(.7*sr); tt=np.arange(n)/sr; f=hz(57)*(1-tt/.7)**2; return lp(np.sign(np.sin(2*np.pi*np.cumsum(f)/sr)),3000)*(1-tt/.7)
+def s_scratch(): n=int(.45*sr); tt=np.arange(n)/sr; return bp(rng.standard_normal(n),600,3000)*np.abs(np.sin(2*np.pi*7*tt))*np.sin(np.pi*tt/.45)
+def s_bellhit(): n=int(1.6*sr); tt=np.arange(n)/sr; return sum(np.sin(2*np.pi*f*tt)*np.exp(-tt*d)*w for f,d,w in ((880,2,1),(1760,3,.5),(2637,4,.3)))
+def s_stab(): return nz(sum(stab(hz(m),.5) for m in (57,60,64,69)))
+def s_clapstack(): y=np.zeros(int(.6*sr)); [y.__setitem__(slice(int(o*sr),int(o*sr)+len(C)), y[int(o*sr):int(o*sr)+len(C)]+C[:len(y)-int(o*sr)]) for o in (0,.0,.03)]; return y
+def s_swell():
+    n=int(1.1*sr); tt=np.arange(n)/sr; x=saw(hz(45),n)+saw(hz(52),n); y=np.zeros(n)
+    for i in range(0,n,2048): y[i:i+2048]=lp(x[i:i+2048],400+4000*(i/n)**2)
+    return y*(tt/1.1)**2
+def s_punch(): n=int(.5*sr); tt=np.arange(n)/sr; return np.tanh(4*np.sin(2*np.pi*(60+300*np.exp(-tt*40))*tt))*np.exp(-tt*9)+.5*hp(rng.standard_normal(n),2000)*np.exp(-tt*60)
+def s_coin(): n=int(.6*sr); tt=np.arange(n)/sr; return (np.sin(2*np.pi*988*tt)*(tt<.08)+np.sin(2*np.pi*1319*tt)*(tt>=.08))*np.exp(-tt*6)
+SFX=[("boom",s_boom,-14,0),("revcym",s_revcym,-19,-1.0),("glitch",s_glitch,-22,0),("laser",s_laser,-21,0),("shutter",s_shutter,-17,0),
+     ("subdrop",s_subdrop,-15,0),("whoosh-hit",s_whit,-17,-.4),("snareroll",s_snareroll,-21,-.9),("clang",s_clang,-22,0),("tapestop",s_tapestop,-22,0),
+     ("scratch",s_scratch,-20,0),("bell",s_bellhit,-21,0),("stab",s_stab,-19,0),("clapstack",s_clapstack,-19,0),("swell",s_swell,-21,-1.1),("punch",s_punch,-16,0),("coin",s_coin,-21,0)]
+_o=["boom","revcym","whoosh-hit","subdrop","shutter","swell","punch","snareroll","bell","stab","clang","clapstack","laser","glitch","tapestop","scratch","coin"]
+SFX=sorted(SFX,key=lambda x:_o.index(x[0]))
+def s_braam():
+    n=int(1.8*sr); tt=np.arange(n)/sr; x=sum(saw(hz(m),n) for m in (28,35,40)); y=np.zeros(n)
+    for i in range(0,n,2048): y[i:i+2048]=lp(x[i:i+2048],250+1800*np.exp(-i/sr*1.5))
+    return np.tanh(2*y)*np.minimum(tt/.03,1)*np.exp(-tt*1.2)
+def s_taiko(): n=int(.9*sr); tt=np.arange(n)/sr; return np.tanh(3*np.sin(2*np.pi*(70+60*np.exp(-tt*20))*tt))*np.exp(-tt*5)+.4*lp(rng.standard_normal(n),900)*np.exp(-tt*25)
+def s_heart(): y=np.zeros(int(1.0*sr)); k=nz(kick())[:int(.3*sr)]; y[:len(k)]+=k; o=int(.22*sr); y[o:o+len(k)]+=k[:len(y)-o]*.7; return lp(y,400)
+def s_shing(): n=int(1.0*sr); tt=np.arange(n)/sr; return (hp(rng.standard_normal(n),6000)*np.exp(-tt*30)*.5+sum(np.sin(2*np.pi*f*tt)*np.exp(-tt*4) for f in (3200,4700,6100))*.4)
+def s_timpani():
+    y=np.zeros(int(1.3*sr))
+    for k in range(10):
+        n=int(.25*sr); tt=np.arange(n)/sr; h=np.sin(2*np.pi*(65+15*np.exp(-tt*20))*tt)*np.exp(-tt*8)*(.3+.7*k/9); i=int(k*.07*sr); y[i:i+n]+=h[:len(y)-i]
+    return y
+def s_metal(): n=int(1.4*sr); tt=np.arange(n)/sr; return sum(np.sin(2*np.pi*f*tt)*np.exp(-tt*d) for f,d in ((187,3),(431,4),(797,5),(1213,6),(2011,8)))+.6*hp(rng.standard_normal(n),3000)*np.exp(-tt*40)
+def s_revhit(): return np.concatenate([nz(s_revcym())*.7, nz(s_boom())])
+def s_swellhit(): return np.concatenate([nz(s_swell())*.6, nz(s_taiko())])
+def s_impact(): n=int(2.0*sr); tt=np.arange(n)/sr; return nz(np.tanh(3*np.sin(2*np.pi*(40+120*np.exp(-tt*10))*tt))*np.exp(-tt*2))+.35*nz(lp(rng.standard_normal(n),1500))*np.exp(-tt*3)
+MOV=[("braam",s_braam,-13,0),("boom",s_boom,-13,0),("taiko",s_taiko,-13,0),("whoosh-hit",s_whit,-15,-.4),("revhit",s_revhit,-14,-1.0),
+     ("metal",s_metal,-19,0),("subdrop",s_subdrop,-13,0),("heartbeat",s_heart,-12,0),("shing",s_shing,-21,0),("swellhit",s_swellhit,-15,-1.1),
+     ("timpani",s_timpani,-15,-.6),("punch",s_punch,-14,0),("impact",s_impact,-13,0),("clang",s_clang,-21,0),("stab",s_stab,-17,0)]
+sfx=np.zeros(N); g=lambda d:10**(d/20)
+marks=[3*k for k in range(1,20) if 3*k<END-0.3]
+SFX=MOV
+for m,(name,fn,db,off) in zip(marks,SFX):
+    add(sfx,nz(fn()),m+off,g(db))
+print('beat sfx', list(zip(marks,[s[0] for s in SFX])))
+for i,(a,b_,k,p) in enumerate(SEG[1:]): add(sfx,nz(whoosh(.3,i%2==0)),a-.1,g(-20))
+for a,b_,words in CAPS: 
+    n=int(.08*sr); tt=np.arange(n)/sr; add(sfx,np.sin(2*np.pi*(900-400*tt/.08)*tt)*np.exp(-tt*45),a+.02,g(-28))
+for j in range(3):
+    n=int(.15*sr); tt=np.arange(n)/sr; add(sfx,np.sin(2*np.pi*np.cumsum(500+1400*tt/.15)/sr)*np.exp(-tt*25),TM(42.45)+j*.16,g(-19))
+add(sfx,nz(s_boom()),0.12,g(-15)); 
+vr=np.sqrt((voice[int(1*sr):int((END-1)*sr)]**2).mean()); mr=np.sqrt((mus[int(1*sr):int((END-1)*sr)]**2).mean())
+mix=voice+mus*vr/(mr+1e-9)*g(-7.0)+sfx; mix=np.tanh(mix/(np.abs(mix).max()+1e-9)*1.2)*.95
+sf.write('c10b/mix22.wav',np.stack([mix,mix],1).astype(np.float32),sr); print('ok')
