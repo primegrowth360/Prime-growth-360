@@ -85,3 +85,17 @@ test('cancel stops a running job', { timeout: 60_000 }, async () => {
   const p = runJob(baseOpts({ styleId: 'lime', signal: controller.signal, onProgress: (x) => { if (x.step === 'prepare') controller.abort(); } }));
   await assert.rejects(p, /Cancelled|abort/i);
 });
+
+test('audio track shorter than the picture still renders with music and SFX', { timeout: 180_000 }, async () => {
+  const { ffmpeg } = require('../../src/pipeline/ffmpeg');
+  const short = path.join(fx.dir, 'short-audio.mp4');
+  await ffmpeg(['-f', 'lavfi', '-i', 'testsrc2=s=720x1280:r=30:d=10',
+    '-f', 'lavfi', '-i', "aevalsrc='0.4*sin(2*PI*220*t)':s=48000:d=7",
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', short]);
+  const srt = path.join(fx.dir, 'short.srt');
+  fs.writeFileSync(srt, '1\n00:00:00,500 --> 00:00:06,500\nઆજે આપણે શીખીશું\n');
+  const job = await runJob(baseOpts({ input: short, srtFile: srt, styleId: 'lime', cutSilence: false, brollOn: false }));
+  const info = await probe(job.output);
+  assert.ok(info.hasAudio);
+  assert.ok(info.duration > 9.5 && info.duration < 10.5, `duration ${info.duration}`);
+});

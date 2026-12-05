@@ -107,11 +107,14 @@ function buildGraph({ plan, style, duration, srcW, srcH, framing, sounds, musicO
 
   // Audio: voice first (amix duration=first), then ducked music, then SFX.
   const mix = ['[voice]'];
-  lines.push(`[0:a]highpass=f=70,acompressor=threshold=0.125:ratio=3:attack=10:release=250:makeup=1.5,asplit=2[voice][sc]`);
+  // Every branch is padded/trimmed to exactly `duration`: a voice track that ends
+  // before the picture would otherwise stall sidechaincompress/amix on some builds.
+  const fit = `apad=whole_dur=${f3(duration)},atrim=0:${f3(duration)},asetpts=PTS-STARTPTS`;
+  lines.push(`[0:a]${fit},highpass=f=70,acompressor=threshold=0.125:ratio=3:attack=10:release=250:makeup=1.5,asplit=2[voice][sc]`);
   if (musicOn && sounds.music) {
     inputs.push('-stream_loop', String(loopsFor(duration, sounds.musicDuration)), '-i', sounds.music);
     const vol = Math.max(0, Math.min(1, musicVolume)) * 0.5;
-    lines.push(`[${n}:a]atrim=0:${f3(duration)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${vol.toFixed(3)},` +
+    lines.push(`[${n}:a]aresample=48000,aformat=channel_layouts=stereo,${fit},volume=${vol.toFixed(3)},` +
       `afade=t=in:st=0:d=1.0,afade=t=out:st=${f3(Math.max(0, duration - 1.5))}:d=1.5[mus]`);
     lines.push(`[mus][sc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400[duck]`);
     mix.push('[duck]');
