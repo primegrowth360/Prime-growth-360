@@ -241,6 +241,58 @@ function spreadManualBroll(queries, duration) {
   return out;
 }
 
+/**
+ * Strict check of a hand- or agent-written plan (same shape as PLAN_SCHEMA).
+ * Returns a list of problems; empty means the plan will be used as written.
+ */
+function checkPlan(raw, words, style) {
+  const p = [];
+  if (!raw || typeof raw !== 'object') return ['plan JSON object nathi'];
+  const n = words.length;
+  const { maxWords, maxChars } = style.caption;
+  if (typeof raw.hook !== 'string' || !raw.hook.trim()) p.push('hook khali che');
+  else if (raw.hook.trim().split(/\s+/).length > 7) p.push('hook 2-6 shabd no rakho');
+  if (!MOODS.includes(raw.music_mood)) p.push(`music_mood aa mathi ek: ${MOODS.join(', ')}`);
+  if (!Array.isArray(raw.captions) || !raw.captions.length) p.push('captions khali che');
+  else {
+    let expect = 0;
+    raw.captions.forEach((c, k) => {
+      const where = `captions[${k}]`;
+      if (!Number.isInteger(c.first_word) || !Number.isInteger(c.last_word)) { p.push(`${where}: first_word/last_word integer joie`); return; }
+      if (c.first_word !== expect) p.push(`${where}: first_word ${c.first_word} hovu joie ${expect} (koi shabd chhutyo ke be vaar aavyo)`);
+      if (c.last_word < c.first_word || c.last_word >= n) p.push(`${where}: last_word ${c.last_word} khotu (0..${n - 1})`);
+      const count = c.last_word - c.first_word + 1;
+      if (count > maxWords) p.push(`${where}: ${count} shabd; vadhu ma vadhu ${maxWords}`);
+      const chars = words.slice(c.first_word, c.last_word + 1).reduce((a, w) => a + graphemes(w.text) + 1, -1);
+      if (chars > maxChars + 4) p.push(`${where}: ${chars} akshar; aashre ${maxChars} sudhi rakho`);
+      if (c.keyword_word !== -1 && (c.keyword_word < c.first_word || c.keyword_word > c.last_word)) p.push(`${where}: keyword_word chunk ni andar hovo joie athva -1`);
+      expect = c.last_word + 1;
+    });
+    if (expect !== n) p.push(`captions badha shabdo cover nathi karta: chhello ${expect - 1}, hovo joie ${n - 1}`);
+  }
+  if (!Array.isArray(raw.broll)) p.push('broll array joie ([] chale)');
+  else {
+    let prevEnd = -1;
+    raw.broll.forEach((b, k) => {
+      const where = `broll[${k}]`;
+      if (!Number.isInteger(b.first_word) || !Number.isInteger(b.last_word) || b.first_word > b.last_word || b.last_word >= n) { p.push(`${where}: word index khota`); return; }
+      if (typeof b.query !== 'string' || !b.query.trim()) p.push(`${where}: query khali`);
+      if (words[b.first_word].start < 2) p.push(`${where}: pehli 2 second ma B-roll na muko`);
+      if (b.first_word <= prevEnd) p.push(`${where}: aagla B-roll sathe overlap`);
+      prevEnd = b.last_word;
+    });
+  }
+  if (!Array.isArray(raw.zooms)) p.push('zooms array joie ([] chale)');
+  else if (raw.zooms.some((i) => !Number.isInteger(i) || i < 0 || i >= n)) p.push(`zooms ma word index 0..${n - 1} hova joie`);
+  else {
+    const t = [...raw.zooms].sort((a, b) => a - b).map((i) => words[i].start);
+    for (let k = 1; k < t.length; k++) {
+      if (t[k] - t[k - 1] < 4) { p.push(`zooms: ${t[k - 1].toFixed(1)}s ane ${t[k].toFixed(1)}s vachche 4 second thi ochu antar`); break; }
+    }
+  }
+  return p;
+}
+
 /** Ask Claude for the plan. Returns { raw, warning }. raw is null on any failure. */
 async function planWithClaude({ words, settings, style, language, signal }) {
   if (!settings.anthropicKey) return { raw: null, warning: null };
@@ -285,5 +337,5 @@ async function planWithClaude({ words, settings, style, language, signal }) {
 }
 
 module.exports = {
-  finalisePlan, planWithClaude, heuristicChunks, chunksFromModel, pickKeyword, scriptOf, PLAN_SCHEMA, MOODS,
+  finalisePlan, planWithClaude, checkPlan, heuristicChunks, chunksFromModel, pickKeyword, scriptOf, PLAN_SCHEMA, MOODS, SYSTEM_PROMPT,
 };

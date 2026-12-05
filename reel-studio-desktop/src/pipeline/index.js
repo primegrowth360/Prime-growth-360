@@ -80,12 +80,17 @@ async function runJob(opts) {
   }
   log(`Source: ${info.width}x${info.height}, ${info.duration.toFixed(1)} s`);
 
+  // rawWords: a transcript from an earlier stopAfter:'words' run (no second transcription).
+  const preWords = Array.isArray(opts.rawWords) && opts.rawWords.length ? opts.rawWords : null;
   step('audio');
   const audioFile = path.join(jobDir, 'audio.mp3');
-  if (engine !== 'srt') await render.extractAudio({ input, output: audioFile, jobDir, signal });
+  if (engine !== 'srt' && !preWords) await render.extractAudio({ input, output: audioFile, jobDir, signal });
 
-  step('transcribe', 0, engine);
-  let words = await transcribe({ engine, audioFile, srtFile: opts.srtFile && path.resolve(opts.srtFile), language, settings, signal });
+  step('transcribe', 0, preWords ? 'saved' : engine);
+  let words = preWords
+    ? preWords.map((w) => ({ ...w }))
+    : await transcribe({ engine, audioFile, srtFile: opts.srtFile && path.resolve(opts.srtFile), language, settings, signal });
+  const rawWords = words.map((w) => ({ ...w }));
   log(`Transcript: ${words.length} words`);
 
   step('silence');
@@ -100,6 +105,10 @@ async function runJob(opts) {
   }
   if (segs) words = remapWords(words, segs);
   if (!words.length) throw new Error('Silence kapya pachi koi shabd na bachya. "Silence kapvi" band kari ne try karo.');
+  if (opts.stopAfter === 'words') {
+    // Hand the words to an outside planner (e.g. an agent); render later with rawWords + rawPlan.
+    return { jobDir, rawWords, words, sourceDuration: info.duration, width: info.width, height: info.height };
+  }
 
   step('prepare');
   const prepared = path.join(jobDir, 'prepared.mp4');
@@ -111,9 +120,11 @@ async function runJob(opts) {
   const pinfo = await probe(prepared);
   const duration = pinfo.duration;
 
-  step('plan', 0, settings.anthropicKey ? 'Claude' : 'rules');
+  step('plan', 0, opts.rawPlan ? 'given' : settings.anthropicKey ? 'Claude' : 'rules');
   const brollWanted = opts.brollOn !== false;
-  const { raw, warning } = await planWithClaude({ words, settings, style, language, signal });
+  const { raw, warning } = opts.rawPlan
+    ? { raw: opts.rawPlan, warning: null }
+    : await planWithClaude({ words, settings, style, language, signal });
   if (warning) warnings.push(warning);
   const manual = String(opts.brollKeywords || '').split(',').map((s) => s.trim()).filter(Boolean);
   const plan = finalisePlan({ raw, words, duration, style, manualBrollQueries: manual });

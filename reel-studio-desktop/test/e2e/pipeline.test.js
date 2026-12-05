@@ -99,3 +99,23 @@ test('audio track shorter than the picture still renders with music and SFX', { 
   assert.ok(info.hasAudio);
   assert.ok(info.duration > 9.5 && info.duration < 10.5, `duration ${info.duration}`);
 });
+
+test('words first, then render with an outside plan and the saved words', { timeout: 180_000 }, async () => {
+  const { checkPlan } = require('../../src/pipeline/plan');
+  const { getStyle } = require('../../src/pipeline/styles');
+  const first = await runJob(baseOpts({ styleId: 'green', stopAfter: 'words' }));
+  assert.ok(first.words.length > 10);
+  assert.ok(!fs.existsSync(path.join(first.jobDir, 'prepared.mp4')), 'stops before rendering');
+  const n = first.words.length;
+  const captions = [];
+  for (let i = 0; i < n; i += 3) captions.push({ first_word: i, last_word: Math.min(n - 1, i + 2), keyword_word: i });
+  const plan = { hook: 'My hook', captions, broll: [], zooms: [0], music_mood: 'calm' };
+  assert.deepEqual(checkPlan(plan, first.words, getStyle('green')), []);
+  const job = await runJob(baseOpts({ styleId: 'green', engine: 'srt', rawWords: first.rawWords, rawPlan: plan, brollOn: false }));
+  assert.equal(job.plan.source, 'claude');
+  assert.equal(job.plan.hook.text, 'My hook');
+  assert.equal(job.plan.chunks.length, captions.length);
+  assert.equal(job.plan.musicMood, 'calm');
+  assert.deepEqual(job.plan.chunks.map((c) => c.words.map((w) => w.text).join(' ')),
+    captions.map((c) => first.words.slice(c.first_word, c.last_word + 1).map((w) => w.text).join(' ')));
+});

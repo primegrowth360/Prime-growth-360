@@ -216,3 +216,22 @@ test('watchdog kills a process that repeats the same progress line', async () =>
   const moving = "let t=0; const i=setInterval(() => { t++; process.stderr.write(`time=00:00:0${t}.00\\r`); if (t>=8) { clearInterval(i); } }, 150)";
   await run(process.execPath, ['-e', moving], { stallMs: 600 });
 });
+
+test('checkPlan accepts a good plan and names every problem in a bad one', () => {
+  const { checkPlan } = require('../../src/pipeline/plan');
+  const words = Array.from({ length: 8 }, (_, i) => ({ text: `w${i}`, start: i, end: i + 0.8 }));
+  const style = getStyle('lime');
+  const good = {
+    hook: 'w0 w1', music_mood: 'calm', zooms: [2, 7],
+    captions: [{ first_word: 0, last_word: 2, keyword_word: 1 }, { first_word: 3, last_word: 5, keyword_word: -1 }, { first_word: 6, last_word: 7, keyword_word: 7 }],
+    broll: [{ first_word: 3, last_word: 5, query: 'city street' }],
+  };
+  assert.deepEqual(checkPlan(good, words, style), []);
+  const bad = { ...good, hook: '', music_mood: 'x', zooms: [2, 3],
+    captions: [{ first_word: 0, last_word: 3, keyword_word: 9 }, { first_word: 5, last_word: 7, keyword_word: 6 }],
+    broll: [{ first_word: 0, last_word: 2, query: '' }] };
+  const p = checkPlan(bad, words, style).join('\n');
+  for (const want of ['hook', 'music_mood', 'captions[0]: 4 shabd', 'keyword_word', 'captions[1]: first_word 5', 'broll[0]: query', 'pehli 2 second', 'zooms']) {
+    assert.ok(p.includes(want), `missing "${want}" in:\n${p}`);
+  }
+});
