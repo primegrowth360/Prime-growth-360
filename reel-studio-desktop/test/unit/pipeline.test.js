@@ -7,7 +7,8 @@ const { finalisePlan, heuristicChunks, chunksFromModel } = require('../../src/pi
 const { buildAss, assColor } = require('../../src/pipeline/captions');
 const { getStyle, listStyles } = require('../../src/pipeline/styles');
 const { applyCaptionEdits, parseEdited, chunkToText } = require('../../src/pipeline/edit');
-const { buildGraph, sfxEvents } = require('../../src/pipeline/render');
+const { buildGraph, sfxEvents, loopsFor } = require('../../src/pipeline/render');
+const { run } = require('../../src/pipeline/ffmpeg');
 const { bestLocal } = require('../../src/pipeline/broll');
 
 const SRT = `1
@@ -192,4 +193,18 @@ test('toSrt round trip', () => {
   const srt = toSrt([{ start: 1.5, end: 3.25, text: 'હેલો' }]);
   assert.equal(srt, '1\n00:00:01,500 --> 00:00:03,250\nહેલો\n');
   assert.equal(parseSrt(srt)[0].text, 'હેલો');
+});
+
+test('finite loop counts for B-roll and music', () => {
+  assert.equal(loopsFor(4, 6), 0);
+  assert.equal(loopsFor(10, 6), 1);
+  assert.equal(loopsFor(60, 18.46), 3);
+  assert.equal(loopsFor(5, 0), 0);
+  assert.equal(loopsFor(5, undefined), 0);
+});
+
+test('watchdog kills a process that stops printing', { skip: process.platform === 'win32' }, async () => {
+  const t0 = Date.now();
+  await assert.rejects(run('sleep', ['5'], { stallMs: 300 }), /atki gayu/);
+  assert.ok(Date.now() - t0 < 3000);
 });

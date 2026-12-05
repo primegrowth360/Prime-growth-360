@@ -2,7 +2,7 @@
 // FFmpeg steps: (1) normalise + silence-cut the source, (2) render the final reel.
 const fs = require('fs');
 const path = require('path');
-const { ffmpeg } = require('./ffmpeg');
+const { ffmpeg, probe } = require('./ffmpeg');
 const { selectExpr } = require('./timeline');
 
 const W = 1080;
@@ -41,6 +41,12 @@ async function detectSilence({ input, noiseDb = -35, minSilence = 0.45, signal }
 
 function f3(x) { return Number(x).toFixed(3); }
 
+/** Finite -stream_loop count so the input covers `need` seconds (no endless inputs). */
+function loopsFor(need, have) {
+  if (!have || !Number.isFinite(have) || have <= 0) return 0;
+  return Math.max(0, Math.ceil((need + 0.5) / have) - 1);
+}
+
 /** Video graph for the whole reel. Returns { graph, inputs } where inputs are extra -i args. */
 function buildGraph({ plan, style, duration, srcW, srcH, framing, sounds, musicOn, sfxOn, musicVolume }) {
   const lines = [];
@@ -69,8 +75,8 @@ function buildGraph({ plan, style, duration, srcW, srcH, framing, sounds, musicO
   // 3. B-roll cutaways, full screen, with a short fade.
   const brollItems = (plan.broll || []).filter((b) => b.file);
   brollItems.forEach((b, i) => {
-    inputs.push('-stream_loop', '-1', '-i', b.file);
     const d = b.end - b.start;
+    inputs.push('-stream_loop', String(loopsFor(d, b.fileDuration)), '-i', b.file);
     const fd = 0.12;
     lines.push(`[${n}:v]trim=duration=${f3(d)},setpts=PTS-STARTPTS,fps=${FPS},scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,format=yuva420p,` +
       `fade=t=in:st=0:d=${fd}:alpha=1,fade=t=out:st=${f3(d - fd)}:d=${fd}:alpha=1,setpts=PTS+${f3(b.start)}/TB[br${i}]`);
@@ -103,7 +109,7 @@ function buildGraph({ plan, style, duration, srcW, srcH, framing, sounds, musicO
   const mix = ['[voice]'];
   lines.push(`[0:a]highpass=f=70,acompressor=threshold=0.125:ratio=3:attack=10:release=250:makeup=1.5,asplit=2[voice][sc]`);
   if (musicOn && sounds.music) {
-    inputs.push('-stream_loop', '-1', '-i', sounds.music);
+    inputs.push('-stream_loop', String(loopsFor(duration, sounds.musicDuration)), '-i', sounds.music);
     const vol = Math.max(0, Math.min(1, musicVolume)) * 0.5;
     lines.push(`[${n}:a]atrim=0:${f3(duration)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${vol.toFixed(3)},` +
       `afade=t=in:st=0:d=1.0,afade=t=out:st=${f3(Math.max(0, duration - 1.5))}:d=1.5[mus]`);
@@ -157,7 +163,17 @@ function sfxEvents(plan, style, duration, brollItems) {
 }
 
 async function renderFinal({ jobDir, source, output, plan, style, duration, srcW, srcH, framing, sounds, musicOn, sfxOn, musicVolume, onTime, signal }) {
-  const { graph, inputs } = buildGraph({ plan, style, duration, srcW, srcH, framing, sounds, musicOn, sfxOn, musicVolume });
+  // Know every looped input's length up front, so inputs are finite.
+  const withLengths = { ...plan, broll: [] };
+  for (const b of plan.broll || []) {
+    if (!b.file) continue;
+    try { withLengths.broll.push({ ...b, fileDuration: (await probe(b.file)).duration }); } catch { /* unreadable clip: skip it */ }
+  }
+  const snd = { ...sounds };
+  if (musicOn && snd.music) {
+    try { snd.musicDuration = (await probeAudio(snd.music)); } catch { snd.music = null; }
+  }
+  const { graph, inputs } = buildGraph({ plan: withLengths, style, duration, srcW, srcH, framing, sounds: snd, musicOn, sfxOn, musicVolume });
   fs.writeFileSync(path.join(jobDir, 'render.filter'), graph);
   await ffmpeg([
     '-i', source,
@@ -173,9 +189,17 @@ async function renderFinal({ jobDir, source, output, plan, style, duration, srcW
   ], { cwd: jobDir, onTime, signal });
 }
 
+async function probeAudio(file) {
+  const { run, ffprobePath } = require('./ffmpeg');
+  const { stdout } = await run(ffprobePath(), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file]);
+  const d = Number(stdout.trim());
+  if (!d) throw new Error('bad audio');
+  return d;
+}
+
 /** A single still for previews and checks. */
 async function grabFrame({ input, at, output, signal }) {
   await ffmpeg(['-ss', f3(at), '-i', input, '-frames:v', '1', '-q:v', '3', output], { signal });
 }
 
-module.exports = { prepareSource, extractAudio, detectSilence, renderFinal, buildGraph, sfxEvents, grabFrame, W, H, FPS };
+module.exports = { loopsFor, prepareSource, extractAudio, detectSilence, renderFinal, buildGraph, sfxEvents, grabFrame, W, H, FPS };

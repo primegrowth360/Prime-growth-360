@@ -29,18 +29,28 @@ class FFmpegError extends Error {
  * Run a binary and collect stderr. onTime(seconds) is called with ffmpeg's
  * progress ("time=00:00:12.34") so the UI can show a percentage.
  */
-function run(bin, args, { cwd, onTime, signal } = {}) {
+function run(bin, args, { cwd, onTime, signal, stallMs = 120_000 } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { cwd, windowsHide: true });
+    const child = spawn(bin, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stderr = '';
     let stdout = '';
+    // Watchdog: ffmpeg prints progress all the time; silence for stallMs means it is stuck.
+    let stalled = false;
+    let timer = null;
+    const arm = () => {
+      if (!stallMs) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => { stalled = true; child.kill('SIGKILL'); }, stallMs);
+    };
+    arm();
     const onAbort = () => child.kill('SIGKILL');
     if (signal) {
       if (signal.aborted) onAbort();
       signal.addEventListener('abort', onAbort, { once: true });
     }
-    child.stdout.on('data', (d) => { stdout += d.toString(); });
+    child.stdout.on('data', (d) => { stdout += d.toString(); arm(); });
     child.stderr.on('data', (d) => {
+      arm();
       const s = d.toString();
       stderr += s;
       if (stderr.length > 2_000_000) stderr = stderr.slice(-1_000_000);
@@ -52,9 +62,14 @@ function run(bin, args, { cwd, onTime, signal } = {}) {
         if (last) onTime(+last[1] * 3600 + +last[2] * 60 + +last[3]);
       }
     });
-    child.on('error', (e) => reject(new FFmpegError(`Could not start ${bin}: ${e.message}`, stderr)));
+    child.on('error', (e) => clearTimeout(timer) || reject(new FFmpegError(`Could not start ${bin}: ${e.message}`, stderr)));
     child.on('close', (code) => {
+      clearTimeout(timer);
       if (signal) signal.removeEventListener('abort', onAbort);
+      if (stalled) {
+        const tail = stderr.split(/[\r\n]/).filter(Boolean).slice(-8).join('\n');
+        return reject(new FFmpegError(`Video render atki gayu (FFmpeg ${Math.round(stallMs / 1000)} second thi aagal vadhyu nahi). Pharithi try karo.\n${tail}`, stderr));
+      }
       if (signal && signal.aborted) return reject(new FFmpegError('Cancelled', stderr));
       if (code === 0) resolve({ stdout, stderr });
       else {
@@ -66,7 +81,7 @@ function run(bin, args, { cwd, onTime, signal } = {}) {
 }
 
 function ffmpeg(args, opts) {
-  return run(ffmpegPath(), ['-hide_banner', '-y', ...args], opts);
+  return run(ffmpegPath(), ['-hide_banner', '-nostdin', '-y', ...args], opts);
 }
 
 async function probe(file) {
