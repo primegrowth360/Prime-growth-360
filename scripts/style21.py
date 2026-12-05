@@ -66,7 +66,7 @@ def pip_masks(kind, size):
     return inner, outer, sh
 
 def pip(cv, t, lt, kind="circle", pos="tr", size=360):
-    k = eback((t - 0.1) / 0.4)
+    k = eback(lt / 0.35)
     if k <= 0.02: return
     sz = max(20, int(size * min(1.15, k)))
     face = pip_src(t, sz); inner, outer, sh = pip_masks(kind, sz)
@@ -203,10 +203,10 @@ def captions(cv, t, y_base=1500):
 # ---------- hook title + icons (tech-reel reference: icons floating above head) ----------
 def hook(cv, t):
     if t >= 3.81: return
-    for j, (txt, col, y) in enumerate((("શિયાળામાં સ્કિન", WHITE, 640), ("ડ્રાય થાય છે?", LIME, 850))):
+    for j, (txt, col, y) in enumerate((("શિયાળામાં સ્કિન", WHITE, 165), ("ડ્રાય થાય છે?", LIME, 345))):
         q = eback((t - 0.15 - j * 0.18) / 0.35)
         if q <= 0: continue
-        im = word_img(txt, col, 200, 0.8); fit = min(1.0, 1000 / im.shape[1])
+        im = word_img(txt, col, 170, 0.8); fit = min(1.0, 1000 / im.shape[1])
         blit(cv, im, 540, y, fit * (0.6 + 0.4 * q), clamp((t - 0.15 - j * 0.18) / 0.08) * clamp((3.81 - t) / 0.1))
 
 @functools.lru_cache(None)
@@ -242,24 +242,24 @@ def icons(cv, t):
         blit(cv, icon_img(e, bg, lab), x0 + j * gap, 760 + fl + 50 * (1 - min(1, k)), 1.2 * (0.45 + 0.55 * k), clamp((t - a - j * 0.16) / 0.08) * clamp((b - t) / 0.12))
 
 # ---------- timeline ----------
-SEG = [
-    (0.00, 3.81, "B", dict(id=51185, slow=0.7)),
+SEG = [   # alternate: full-screen speaker -> B-roll + circle PiP -> speaker ...
+    (0.00, 3.81, "S", dict(z=1.00, z2=1.07)),
     (3.81, 6.83, "B", dict(id=52039, bw=0.9)),
-    (6.83, 9.60, "B", dict(id=3323)),
+    (6.83, 9.60, "S", dict(z=1.04, z2=1.0)),
     (9.60, 12.48, "B", dict(id=4283, slow=0.8)),
-    (12.48, 15.66, "B", dict(id=42781, warm=1.6)),
+    (12.48, 15.66, "S", dict(z=1.0, z2=1.06)),
     (15.66, 19.04, "B", dict(id=42916, bw=0.9)),
-    (19.04, 22.51, "B", dict(id=50426)),
+    (19.04, 22.51, "S", dict(z=1.06, z2=1.0)),
     (22.51, 26.11, "B", dict(id=52165, slow=0.6)),
-    (26.11, 29.66, "B", dict(id=52159)),
+    (26.11, 29.66, "S", dict(z=1.0, z2=1.07)),
     (29.66, 32.93, "B", dict(id=42914)),
-    (32.93, 36.25, "B", dict(id=51169)),
+    (32.93, 36.25, "S", dict(z=1.05, z2=1.0)),
     (36.25, 39.25, "B", dict(id=51172, slow=0.7)),
-    (39.25, 42.35, "B", dict(id=51177)),
+    (39.25, 42.35, "S", dict(z=1.0, z2=1.06)),
     (42.35, 46.29, "B", dict(id=52152, slow=0.7)),
-    (46.29, 50.20, "B", dict(id=50412)),
+    (46.29, 50.20, "S", dict(z=1.05, z2=1.0)),
     (50.20, 52.81, "B", dict(id=51170)),
-    (52.81, 55.90, "B", dict(id=4709)),
+    (52.81, 55.90, "S", dict(z=1.0, z2=1.08)),
 ]
 _ids = [p["id"] for _, _, k, p in SEG if "id" in p]
 _LOG = json.load(open("/home/user/Prime-growth-360/.claude/skills/unique-broll/broll_used.json"))
