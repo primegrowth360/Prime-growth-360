@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Reel Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+Gujarati:wght@700;900&family=Schibsted+Grotesk:wght@400;600;800&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool page for a creator: confident, short, practical
+   IDEA the reel itself: a 9:16 phone frame with the user's own lime-keyword caption, raw clip in, edited reel out
+   PICTURE raw clip strip turning into a finished reel on a phone, the edit timeline (captions, B-roll, zoom, music, SFX) under it
+   COLOUR the user's brand: black #0C0C07 ground, lime #D4F51A accent, green #8BF34A and cream #F3F0E2 support
+   TYPE Schibsted Grotesk for the page, Noto Sans Gujarati Black + Anton inside the reels
+   LAYOUT laptop: title + steps left, phone picture right; 720px: phone under title; phone: title, picture, steps */
+:root{color-scheme:dark;--bg:#0c0c07;--ink:#f3f0e2;--mut:#a9a692;--lime:#d4f51a;--grn:#8bf34a;--cream:#f3f0e2;--panel:#16160f;--line:#2b2b20;--kw:#e7ed8c}
+:root[data-theme=light]{color-scheme:light;--bg:#fbfaf3;--ink:#11110b;--mut:#5d5b4c;--panel:#ffffff;--line:#e2e0d2}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#fbfaf3;--ink:#11110b;--mut:#5d5b4c;--panel:#ffffff;--line:#e2e0d2}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","Noto Sans Gujarati",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:#0c0c07;color:#f3f0e2}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(24px,4vw,56px);align-items:center}
+h1{font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(26px,3.2vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h3{font-size:19px;margin:0 0 6px}
+.lede{font-size:18px;color:#cfccb8;max-width:34em;margin:0 0 22px}
+.status{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid #2f2f24;font-size:14px;white-space:nowrap;color:#f3f0e2}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--grn)}
+.pill.wait i{background:#ffcf5a}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:12px 22px;border-radius:12px;background:var(--lime);color:#0c0c07;font-weight:800;text-decoration:none;font-size:17px}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ghostlink{display:inline-block;margin-left:16px;color:#cfccb8;font-size:15px}
+ol.steps{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:12px;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;color:#e6e3d0}
+ol.steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;background:#1f1f17;border:1px solid #3a3a2c;display:grid;place-items:center;font-weight:800;color:var(--lime)}
+ol.steps b{color:#fff}
+.stage{position:relative;display:grid;grid-template-columns:minmax(0,.8fr) 40px minmax(0,1fr);align-items:center;gap:8px}
+.raw{aspect-ratio:16/10;border-radius:12px;background:linear-gradient(160deg,#3b3a31,#1d1c16);position:relative;overflow:hidden;border:1px solid #333327}
+.raw .lab,.phone .lab{position:absolute;left:10px;top:8px;font-size:13px;color:#d9d6c3;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:6px}
+.wave{position:absolute;left:0;right:0;bottom:10px;height:34px;display:flex;align-items:center;gap:2px;padding:0 10px}
+.wave span{flex:1;background:#8d8a76;border-radius:2px}
+.wave span.s{background:#4a483c}
+.arrow{color:var(--lime);font-size:30px;text-align:center;font-weight:800}
+.phone{aspect-ratio:9/16;max-height:min(68vh,560px);margin:0 auto;border-radius:30px;border:8px solid #22221a;background:#000;position:relative;overflow:hidden;box-shadow:0 0 0 1px #3a3a2c}
+.scene{position:absolute;inset:0}
+.cap{position:absolute;left:6%;right:6%;bottom:21%;text-align:center;font:900 clamp(20px,3.2vw,34px)/1.12 "Noto Sans Gujarati",sans-serif;color:#fff;transform:scaleX(.82);-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 5px 8px rgba(0,0,0,.6)}
+.cap .k{color:var(--kw);-webkit-text-stroke:1px #000}
+.cap .lat{font-family:Anton,sans-serif;font-weight:400}
+.hook{position:absolute;left:8%;right:8%;top:12%;text-align:center;font:900 clamp(15px,2vw,21px)/1.15 "Noto Sans Gujarati",sans-serif;color:#fff;-webkit-text-stroke:2px #000;paint-order:stroke fill}
+.track{margin-top:16px;display:grid;gap:6px}
+.lane{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:center;font-size:13px;color:#bdbaa6}
+.bar{position:relative;height:16px;background:#17170f;border-radius:5px;overflow:hidden}
+.bar span{position:absolute;top:2px;bottom:2px;border-radius:4px}
+.play{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;left:var(--p,40%)}
+.sec{max-width:1240px;margin:0 auto}
+.sub{color:var(--mut);max-width:44em;margin:0 0 26px;font-size:17px}
+.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:16px;align-items:start}
+.mini{aspect-ratio:9/16;border-radius:14px;border:5px solid #22221a;background:#000;position:relative;overflow:hidden}
+.mini .cap{font-size:15px;bottom:18%;-webkit-text-stroke:2px #000}
+.card p{margin:0 0 8px;color:var(--mut);font-size:15px}
+.sw{display:flex;gap:6px;margin-top:6px}
+.sw i{width:22px;height:22px;border-radius:6px;border:1px solid var(--line)}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;counter-reset:f}
+.st{border-top:4px solid var(--lime);padding:12px 2px 0;counter-increment:f}
+.st h3::before{content:counter(f) ". ";color:var(--mut)}
+.st p{margin:0;color:var(--mut);font-size:15px}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td:first-child{font-weight:700;white-space:nowrap}
+.yes{color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+ul.plain{margin:0;padding-left:20px}
+ul.plain li{margin:6px 0}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:15px}
+code{background:color-mix(in srgb,var(--lime) 18%,transparent);padding:1px 6px;border-radius:5px;font-size:14px;overflow-wrap:anywhere}
+footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:1000px){.styles{grid-template-columns:minmax(0,1fr)}.card{grid-template-columns:minmax(0,110px) minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.flow{grid-template-columns:minmax(0,1fr)}.ghostlink{display:block;margin:12px 0 0}.stage{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg)}.raw{max-width:300px;margin:0 auto;width:100%}.phone{max-height:440px}table{font-size:13px}th,td{padding:8px 5px}td:first-child{white-space:normal}}
+@media(prefers-reduced-motion:reduce){.play{animation:none!important}}
+</style>
+</head>
+<body>
+
+<section class="band hero">
+  <div class="wrap">
+    <div>
+      <h1>Raw video ek click ma edited Gujarati reel bani jay</h1>
+      <p class="lede">Prime Reel Studio tamara computer par chalti desktop app che. Video mukho, style pasand karo: captions, ek lime keyword, silence cut, B-roll, zoom, music ane sound effects aapmele umerashe.</p>
+      <div class="status" aria-label="Build status">
+        <span class="pill"><i></i>Windows .exe taiyar</span>
+        <span class="pill"><i></i>Linux taiyar</span>
+        <span class="pill wait"><i></i>Mac build chale che</span>
+        <span class="pill"><i></i>30 tests pass</span>
+      </div>
+      <a class="btn" href="https://github.com/primegrowth360/Prime-growth-360/actions/runs/47499750921">⬇ Windows app download</a>
+      <a class="ghostlink" href="https://github.com/primegrowth360/Prime-growth-360/tree/ccr-3f70db39-b3erk3/reel-studio-desktop">Code juo</a>
+      <ol class="steps">
+        <li><span>Link kholo, niche <b>Artifacts</b> ma <b>Prime-Reel-Studio-Windows</b> download karo, zip kholi ne <b>.exe</b> chalavo.</span></li>
+        <li><span>"Windows protected your PC" aave to <b>More info → Run anyway</b>. App hal code-signed nathi.</span></li>
+        <li><span><b>⚙ Settings</b> ma keys nakho, video mukho, <b>🎬 Reel banavo</b> dabavo.</span></li>
+      </ol>
+    </div>
+
+    <div>
+      <div class="stage" aria-label="Raw video edited reel ma fervay che">
+        <div class="raw">
+          <span class="lab">Raw 16:9 · 1:12</span>
+          <svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+            <rect width="160" height="100" fill="#2b2a23"/>
+            <rect x="0" y="62" width="160" height="38" fill="#24231d"/>
+            <ellipse cx="80" cy="96" rx="34" ry="26" fill="#57554a"/>
+            <circle cx="80" cy="50" r="15" fill="#8a8674"/>
+            <path d="M66 44 q14 -16 28 0 v-4 q-14 -14 -28 0z" fill="#3a382f"/>
+          </svg>
+          <div class="wave" id="wave"></div>
+        </div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div>
+          <div class="phone">
+            <svg class="scene" viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs><radialGradient id="g" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#3d4a2a"/><stop offset="1" stop-color="#0c0c07"/></radialGradient></defs>
+              <rect width="90" height="160" fill="url(#g)"/>
+              <ellipse cx="45" cy="168" rx="38" ry="48" fill="#4e5a3c"/>
+              <ellipse cx="45" cy="168" rx="38" ry="48" fill="#000" opacity=".25" transform="translate(6 0)"/>
+              <circle cx="45" cy="78" r="17" fill="#b8a98d"/>
+              <path d="M28 74 q17 -24 34 0 v-6 q-17 -18 -34 0z" fill="#2c2a22"/>
+              <rect x="0" y="0" width="56" height="1.6" fill="#8bf34a"/>
+            </svg>
+            <span class="lab">9:16 reel</span>
+            <div class="hook">આજે આપણે શીખીશું</div>
+            <div class="cap">તમારા <span class="k">business</span> માટે</div>
+          </div>
+          <div class="track" aria-label="Edit timeline">
+            <div class="lane">Captions<div class="bar" id="lc"></div></div>
+            <div class="lane">B-roll<div class="bar"><span style="left:22%;width:18%;background:#8bf34a"></span><span style="left:58%;width:16%;background:#8bf34a"></span></div></div>
+            <div class="lane">Zoom<div class="bar"><span style="left:8%;width:9%;background:#f3f0e2"></span><span style="left:44%;width:9%;background:#f3f0e2"></span><span style="left:80%;width:9%;background:#f3f0e2"></span></div></div>
+            <div class="lane">Music<div class="bar"><span style="left:0;width:100%;background:linear-gradient(90deg,#3c4a16,#6f8a1c 20%,#3c4a16 25%,#6f8a1c 45%,#3c4a16 60%,#6f8a1c)"></span><span class="play" id="ph"></span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="styles">
+  <div class="sec">
+    <h2>Tamari 3 editing styles, app ma j</h2>
+    <p class="sub">Darek style tamari skills mathi lidhi che: font, rang ane jagya same. Bija 27 styles pachhi umerashe.</p>
+    <div class="styles">
+      <article class="card">
+        <div class="mini"><div class="cap">આજે <span class="k">આપણે</span> શીખીશું</div></div>
+        <div><h3>Lime Caption</h3>
+          <p>Noto Sans Gujarati Black, 76% squeeze. White shabdo, darek line ma ek lime keyword. Screen na 78% niche.</p>
+          <div class="sw"><i style="background:#fff"></i><i style="background:#e7ed8c"></i><i style="background:#000"></i></div></div>
+      </article>
+      <article class="card">
+        <div class="mini" style="background:#0f1a0a"><svg class="scene" viewBox="0 0 90 160" aria-hidden="true"><rect width="90" height="2.4" fill="#8bf34a"/></svg>
+          <div class="cap" style="transform:none;font-weight:700;font-size:13px;bottom:12%">पैसा <span style="color:#8bf34a">बचाने</span> का आसान</div></div>
+        <div><h3>Green Motion Reel</h3>
+          <p>Green keyword subtitles niche, upar green progress bar, darek B-roll cut par white flash, lo-fi music.</p>
+          <div class="sw"><i style="background:#8bf34a"></i><i style="background:#fff"></i><i style="background:#0f1a0a"></i></div></div>
+      </article>
+      <article class="card">
+        <div class="mini" style="background:#121208"><div style="position:absolute;left:0;right:0;bottom:22%;text-align:center;color:#fff;font:700 11px 'Noto Sans Gujarati',sans-serif">તમારા
+          <div style="font:italic 700 24px 'Playfair Display',serif;color:#d4f51a;line-height:1.1">business</div>
+          <div style="height:2px;width:56%;margin:2px auto 3px;background:#d4f51a"></div>માટે ખૂબ જરૂરી</div></div>
+        <div><h3>Ribbon Reels (Lime)</h3>
+          <p>Nana shabdo upar, ek motu italic accent word lime ma, underline draw thay, slide-in motion.</p>
+          <div class="sw"><i style="background:#d4f51a"></i><i style="background:#f3f0e2"></i><i style="background:#0c0c07"></i></div></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="sec">
+    <h2>Andar shu thay che</h2>
+    <p class="sub">Aakhu kaam tamara computer par thay che. Internet fakt transcription, Claude plan ane stock B-roll mate joie.</p>
+    <div class="flow">
+      <div class="st"><h3>Transcription</h3><p>ElevenLabs Scribe (Gujarati mate best), OpenAI Whisper, athva tamari potani .srt file.</p></div>
+      <div class="st"><h3>Silence cut</h3><p>Pauses nikali nakhe. Audio ane video frame-by-frame sync rahe.</p></div>
+      <div class="st"><h3>Claude edit plan</h3><p>Captions na tukda, keyword, B-roll kya mukvo, zoom ane hook title. Key na hoy to simple rules.</p></div>
+      <div class="st"><h3>B-roll</h3><p>Pehla tamaro folder (file na naam thi), pachhi Pexels, pachhi Pixabay. Na male to skip.</p></div>
+      <div class="st"><h3>Captions</h3><p>Gujarati, Hindi ane English darek ne potano font, joda-akshar sacha.</p></div>
+      <div class="st"><h3>Music ane SFX</h3><p>App ma j banavela, copyright-free. Voice aavta music dheemu thay.</p></div>
+      <div class="st"><h3>Render</h3><p>1080×1920, 30fps, H.264, -14 LUFS. Instagram ready.</p></div>
+      <div class="st"><h3>Sudharo</h3><p>Darek caption edit karo, keyword <code>*star*</code> ma, "Pharithi render".</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="sec two">
+    <div>
+      <h2>Settings ma kai keys</h2>
+      <div class="tbl"><table class="stack">
+        <thead><tr><th>Key</th><th>Shena mate</th><th>Jaruri?</th></tr></thead>
+        <tbody>
+          <tr><td>Anthropic (Claude)</td><td>Smart edit plan, B-roll pasandgi</td><td>Bhalaman</td></tr>
+          <tr><td>ElevenLabs</td><td>Gujarati/Hindi transcription</td><td>SRT na hoy to</td></tr>
+          <tr><td>OpenAI</td><td>Whisper transcription</td><td>Optional</td></tr>
+          <tr><td>Pexels / Pixabay</td><td>Free stock B-roll</td><td>Athva B-roll folder</td></tr>
+        </tbody>
+      </table></div>
+      <p class="sub" style="margin-top:14px">Keys aa computer par encrypted save thay che. Keys vagar pan SRT file ane B-roll folder thi aakhi reel bane che.</p>
+    </div>
+    <div>
+      <h2>Hal shu nathi</h2>
+      <ul class="plain">
+        <li>Speaker cut-out (text maatha pachhal), ribbon graphic, cards ane 51 effects.</li>
+        <li>Internet vagar transcription; tyare SRT import vaparo.</li>
+        <li>Bija 27 styles, CTA end card, Raw vs AI comparison video.</li>
+      </ul>
+      <div class="note" style="margin-top:18px">Test: 22 unit + 8 end-to-end tests, sachi app window ma reel banavi ne. Sachi API keys ane sacha talking-head video thi hju test nathi thayu, etle pehli reel joi ne kaho.</div>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="sec">Prime Reel Studio v0.1.0 · Prime Growth 360 · Fonts: SIL Open Font License · Code: branch <code>ccr-3f70db39-b3erk3</code></div></footer>
+
+<script>
+{
+  const wave = document.getElementById('wave');
+  const pat = [6,9,14,11,7,3,2,2,10,16,12,8,13,2,2,3,9,15,10,6,12,14,4,2,2,8,11,16,9,7];
+  wave.innerHTML = pat.map(h => `<span class="${h < 4 ? 's' : ''}" style="height:${h * 2}px"></span>`).join('');
+  const lc = document.getElementById('lc');
+  const caps = [[2,12],[15,11],[28,13],[43,10],[55,12],[69,11],[82,14]];
+  lc.innerHTML = caps.map(([l, w], i) => `<span style="left:${l}%;width:${w}%;background:${i === 3 ? '#e7ed8c' : '#f3f0e2'}"></span>`).join('');
+  const ph = document.getElementById('ph');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!still) {
+    let p = 40;
+    setInterval(() => { p = p >= 98 ? 0 : p + 0.5; ph.style.setProperty('--p', p + '%'); }, 60);
+  }
+}
+</script>
+</body>
+</html>
