@@ -20,14 +20,15 @@ All commands print a short summary and end with a line `RESULT {json}`. Read tha
 
 Run setup once per machine. It is fast if already done:
 ```bash
-bash "$S/scripts/setup.sh"
+bash "$S/scripts/setup.sh"            # engine
+bash "$S/scripts/setup.sh" --whisper  # + offline transcription; use this when there is no transcription key or SRT
 ```
 Then check the user's file:
 ```bash
 node "$S/scripts/reel.js" doctor --input "/path/to/video.mp4"
 ```
 Fix every `FIX` line before going on. `doctor` also reports which keys are set:
-- **Transcription:** `ELEVENLABS_API_KEY` (best for Gujarati and Hindi) or `OPENAI_API_KEY`.
+- **Transcription:** `ELEVENLABS_API_KEY` (best for Gujarati and Hindi), `OPENAI_API_KEY`, or offline Whisper. Offline Whisper needs no key; it is installed with `--whisper`, and the model is downloaded on first use.
 - **B-roll:** `PEXELS_API_KEY` / `PIXABAY_API_KEY`, or a local clip folder via `--broll-folder`.
 
 No Anthropic key is needed: you write the plan.
@@ -43,16 +44,19 @@ Use defaults unless the user said otherwise:
 | Framing | `crop` | `blur` keeps a landscape video whole, on a blurred background. |
 | Music, SFX, silence cut | all on | — |
 
-**Transcript.** You need either a transcription key or an `.srt` file for this exact video. If neither is available:
-1. Make an SRT with any transcription tool you have, such as an installed transcription skill or `whisper`.
-2. Otherwise ask the user for an SRT.
+**Transcript.** Choose in this order:
+1. The user's `.srt` for this exact video.
+2. A transcription key.
+3. Offline Whisper.
 
-Never invent subtitles.
+Whisper's model size matters: the default is `medium` for `gu`/`hi` and `small` for `en`. Use `--model large-v3` for the best Gujarati, but it is slower. Whisper is weaker on Gujarati spelling, so read `words.txt`. Spelling is fixed after the render (step 7); the timing stays right.
+
+If every option fails, for example because the model download is blocked, ask the user for an SRT. Never invent subtitles.
 
 ### 3. Get the words
 
 ```bash
-node "$S/scripts/reel.js" words --input VIDEO --work WORK --style lime --lang gu [--srt subs.srt]
+node "$S/scripts/reel.js" words --input VIDEO --work WORK --style lime --lang gu [--srt subs.srt] [--model medium]
 ```
 `WORK` is any empty folder. This writes:
 - `WORK/words.txt`: `index<TAB>start<TAB>word`, after silence cuts;
@@ -132,7 +136,8 @@ node "$S/scripts/reel.js" rerender --job JOBDIR --captions JOBDIR/captions.txt [
 ## Files
 
 - `scripts/reel.js`: all commands (`doctor`, `words`, `check`, `render`, `qa`, `captions`, `rerender`).
-- `scripts/setup.sh`: installs the engine; uses a system FFmpeg if the download is blocked.
+- `scripts/setup.sh`: installs the engine; uses a system FFmpeg if the download is blocked; `--whisper` adds offline transcription.
+- `scripts/transcribe.py`: offline Whisper. `reel.js` calls it, and it also writes `WORK/whisper.srt`.
 - `references/styles.md`: the three looks and when to use each.
 - `references/planning.md`: how to write a strong hook, captions, keywords, B-roll and zooms.
 - `references/troubleshooting.md`: every error and its fix.

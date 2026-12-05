@@ -30,6 +30,11 @@ jobs:
         run: npm ci --omit=dev
       - name: Smoke test the packaged skill
         run: bash skills/test-skill.sh
+      - name: Offline Whisper transcription (real model)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng >/dev/null
+          bash skills/test-whisper.sh
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:

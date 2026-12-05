@@ -4,7 +4,7 @@
 // human summary and ends with one line "RESULT {json}" for the agent to read.
 //
 //   node reel.js doctor  [--input video]
-//   node reel.js words   --input video --work DIR [--style lime] [--lang gu] [--srt file] [--engine auto|elevenlabs|openai|srt] [--no-cut]
+//   node reel.js words   --input video --work DIR [--style lime] [--lang gu] [--srt file] [--engine auto|elevenlabs|openai|whisper|srt] [--model medium] [--no-cut]
 //   node reel.js check   --work DIR --plan plan.json [--style lime]
 //   node reel.js render  --input video --work DIR [--plan plan.json] [--style lime] [--out DIR] [--framing crop|blur]
 //                        [--no-music] [--no-sfx] [--no-broll] [--music-volume 0.5] [--music file] [--broll-folder DIR]
@@ -14,7 +14,7 @@
 //   node reel.js rerender --job JOBDIR [--captions captions.txt] [--hook "new hook"]
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const ENGINE = path.join(ROOT, 'engine');
@@ -98,6 +98,54 @@ function engine() {
   };
 }
 
+/** Python that can import faster_whisper: the skill's venv first, then the system one. */
+function whisperPython() {
+  const cands = [
+    process.env.REEL_WHISPER_PYTHON,
+    path.join(ENGINE, '.venv', 'bin', 'python'),
+    path.join(ENGINE, '.venv', 'Scripts', 'python.exe'),
+    which('python3'), which('python'),
+  ].filter(Boolean);
+  for (const py of cands) {
+    if (!fs.existsSync(py)) continue;
+    try {
+      execFileSync(py, ['-c', 'import faster_whisper'], { stdio: 'ignore', timeout: 60_000 });
+      return py;
+    } catch { /* not this one */ }
+  }
+  return null;
+}
+
+/** Offline transcription of the original video. Returns words with times in seconds. */
+function whisperWords({ input, lang, model, work }) {
+  const py = whisperPython();
+  if (!py) fail('Offline transcription install nathi. Chalavo: bash scripts/setup.sh --whisper (athva --srt aapo).', { needs: 'srt' });
+  const out = path.join(work, 'whisper.words.json');
+  const srt = path.join(work, 'whisper.srt');
+  const argv = [path.join(__dirname, 'transcribe.py'), '--input', input, '--lang', lang, '--out', out, '--srt', srt];
+  if (model) argv.push('--model', model);
+  console.log(`  … Whisper (offline) transcription, pehli vaar model download thay che`);
+  return new Promise((resolve) => {
+    const child = spawn(py, argv, { stdio: ['ignore', 'inherit', 'pipe'] });
+    let err = '';
+    child.stderr.on('data', (d) => {
+      const t = d.toString();
+      err += t;
+      for (const line of t.split(/\r?\n/)) if (/^(Whisper model|Words:)/.test(line)) console.log(`  ${line}`);
+    });
+    child.on('error', (e) => fail(`Whisper start na thayu: ${e.message}`));
+    child.on('close', (code) => {
+      if (code !== 0) {
+        const msg = (err.match(/ERROR: .*/g) || []).pop() || err.trim().split('\n').slice(-3).join(' ');
+        fail(msg.replace(/^ERROR: /, ''), { needs: code === 5 ? undefined : 'srt' });
+      }
+      const ws = readJson(out, 'whisper words');
+      console.log(`  Whisper: ${ws.length} words (SRT: ${srt})`);
+      resolve(ws);
+    });
+  });
+}
+
 function settingsFromEnv(args) {
   return {
     anthropicKey: process.env.ANTHROPIC_API_KEY || '',
@@ -117,6 +165,7 @@ function pickEngine(args, settings) {
   if (want) return want;
   if (settings.elevenlabsKey) return 'elevenlabs';
   if (settings.openaiKey) return 'openai';
+  if (whisperPython()) return 'whisper';
   return null;
 }
 
@@ -159,7 +208,8 @@ async function doctor(args) {
   }
   const s = settingsFromEnv(args);
   const keys = {
-    transcription: s.elevenlabsKey ? 'ElevenLabs' : s.openaiKey ? 'OpenAI' : 'none (SRT jaruri)',
+    transcription: s.elevenlabsKey ? 'ElevenLabs' : s.openaiKey ? 'OpenAI'
+      : whisperPython() ? 'offline Whisper' : 'none (SRT aapo athva: setup.sh --whisper)',
     plan: 'you write plan.json (no key needed)',
     broll: s.pexelsKey || s.pixabayKey ? 'stock (Pexels/Pixabay)' : s.brollFolder ? 'local folder' : 'none (B-roll vagar)',
   };
@@ -189,10 +239,14 @@ async function words(args) {
   const style = e.styles.getStyle(args.style || 'lime');
   const settings = settingsFromEnv(args);
   const eng = pickEngine(args, settings);
-  if (!eng) fail('Transcription mate --srt file aapo athva ELEVENLABS_API_KEY / OPENAI_API_KEY set karo.', { needs: 'srt' });
+  if (!eng) fail('Transcription mate --srt file aapo, ELEVENLABS_API_KEY / OPENAI_API_KEY set karo, athva offline: bash scripts/setup.sh --whisper', { needs: 'srt' });
   const work = path.resolve(args.work);
   fs.mkdirSync(work, { recursive: true });
+  const given = eng === 'whisper'
+    ? await whisperWords({ input: path.resolve(args.input), lang: args.lang || 'gu', model: args.model, work })
+    : null;
   const r = await e.runJob({
+    rawWords: given,
     input: path.resolve(args.input), srtFile: args.srt ? path.resolve(args.srt) : null,
     outputDir: path.join(work, 'scratch'), styleId: style.id, language: args.lang || 'gu', engine: eng,
     cutSilence: args.cut !== false, settings, fontsDir: FONTS, cacheDir: path.join(work, 'cache'),
@@ -261,14 +315,18 @@ async function render(args) {
   if (rawPlan && job && job.style !== styleId) {
     console.log(`Note: words were cut for style "${job.style}"; captions limits of "${styleId}" checked above.`);
   }
-  const eng = rawWords && sameInput ? 'srt' : pickEngine(args, settings);
+  const eng = rawWords && sameInput ? 'saved' : pickEngine(args, settings);
   if (!eng) fail('Transcription mate --srt aapo athva key set karo, athva pehla "words" chalavo.', { needs: 'srt' });
   const out = path.resolve(args.out || path.join(dir, 'out'));
   fs.mkdirSync(out, { recursive: true });
+  let useWords = rawWords && sameInput ? rawWords : null;
+  if (!useWords && eng === 'whisper') {
+    useWords = await whisperWords({ input: path.resolve(args.input), lang: args.lang || 'gu', model: args.model, work: dir });
+  }
   const r = await e.runJob({
     input: path.resolve(args.input),
     srtFile: args.srt ? path.resolve(args.srt) : null,
-    rawWords: rawWords && sameInput ? rawWords : null,
+    rawWords: useWords,
     rawPlan,
     outputDir: out, styleId, language: args.lang || (job && job.lang) || 'gu', engine: eng,
     cutSilence: job && sameInput ? job.cut : args.cut !== false,

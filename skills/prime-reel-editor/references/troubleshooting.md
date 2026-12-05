@@ -11,6 +11,9 @@ Read the `ERROR`, `FIX` or `WARN` line, find it below, fix the cause, then run t
 | `Video bahu nano che` | under 1 second | Ask for the full clip. |
 | `Aa file ma video stream nathi` / `ffmpeg failed` on probe | not a video, or a broken download | Re-download; convert with `ffmpeg -i in -c:v libx264 -c:a aac out.mp4`. |
 | `Transcription mate --srt ...` / `needs: srt` | no transcription key | Make an SRT for this exact video with a transcription tool, or ask the user. |
+| `Offline transcription install nathi` | Whisper not installed | `bash "$S/scripts/setup.sh" --whisper` (needs Python 3.9+), or use an SRT. |
+| `Whisper model '...' load na thayu` | model download blocked (no internet / proxy) or disk full | Allow `huggingface.co`, free disk space, or use an SRT. A smaller `--model small` downloads faster. |
+| Whisper words badly spelled (Gujarati) | small model | Re-run `words` with `--model large-v3`, or fix the text with `captions` + `rerender`. |
 | `API key khoti che` (ElevenLabs/OpenAI) | wrong key | Ask the user to check the key, or use an SRT. |
 | `limit/credit puri thai gai (HTTP 429)` | out of API credit | Wait or top up; or use an SRT. |
 | `Unknown style` | typo in `--style` | Use `lime`, `green` or `ribbon`. |
