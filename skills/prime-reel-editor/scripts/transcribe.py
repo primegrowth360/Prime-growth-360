@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Offline transcription with faster-whisper: video/audio -> word timings JSON (+ SRT).
 
-    python transcribe.py --input video.mp4 --lang gu --out words.json [--model medium] [--srt out.srt]
+    python transcribe.py --input audio16k.wav --lang gu --out words.json [--model medium] [--srt out.srt]
+
+--input must be a 16 kHz mono 16-bit WAV (reel.js makes it with FFmpeg), so no
+PyAV decoding is needed (PyAV versions often break faster-whisper's own decoder).
 
 Output JSON: [{"text": "...", "start": 0.0, "end": 0.4, "brk": true?}, ...]
 brk marks the last word of a spoken sentence/segment (caption break hint).
@@ -10,6 +13,7 @@ The model is downloaded once (from Hugging Face) and cached.
 import argparse
 import json
 import sys
+import wave
 
 DEFAULT_MODEL = {"en": "small"}  # Gujarati / Hindi need a bigger model for usable accuracy
 
@@ -20,6 +24,15 @@ def fmt(t):
     m, ms = divmod(ms, 60000)
     s, ms = divmod(ms, 1000)
     return f"{h:02}:{m:02}:{s:02},{ms:03}"
+
+
+def load_wav(path):
+    import numpy as np
+    with wave.open(path, "rb") as w:
+        if w.getframerate() != 16000 or w.getnchannels() != 1 or w.getsampwidth() != 2:
+            raise ValueError("WAV must be 16 kHz mono 16-bit")
+        data = w.readframes(w.getnframes())
+    return np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
 
 
 def main():
@@ -45,8 +58,13 @@ def main():
         print(f"ERROR: Whisper model '{model_name}' load na thayu: {e}", file=sys.stderr)
         return 4
 
+    try:
+        audio = load_wav(a.input)
+    except Exception as e:
+        print(f"ERROR: audio vanchayu nahi: {e}", file=sys.stderr)
+        return 6
     segments, info = model.transcribe(
-        a.input,
+        audio,
         language=a.lang,
         word_timestamps=True,
         vad_filter=True,

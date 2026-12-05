@@ -117,12 +117,15 @@ function whisperPython() {
 }
 
 /** Offline transcription of the original video. Returns words with times in seconds. */
-function whisperWords({ input, lang, model, work }) {
+async function whisperWords({ input, lang, model, work }) {
   const py = whisperPython();
   if (!py) fail('Offline transcription install nathi. Chalavo: bash scripts/setup.sh --whisper (athva --srt aapo).', { needs: 'srt' });
+  fs.mkdirSync(work, { recursive: true });
+  const wav = path.join(work, 'whisper-16k.wav');
+  await engine().ff.ffmpeg(['-i', input, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav]);
   const out = path.join(work, 'whisper.words.json');
   const srt = path.join(work, 'whisper.srt');
-  const argv = [path.join(__dirname, 'transcribe.py'), '--input', input, '--lang', lang, '--out', out, '--srt', srt];
+  const argv = [path.join(__dirname, 'transcribe.py'), '--input', wav, '--lang', lang, '--out', out, '--srt', srt];
   if (model) argv.push('--model', model);
   console.log(`  … Whisper (offline) transcription, pehli vaar model download thay che`);
   return new Promise((resolve) => {
@@ -139,6 +142,7 @@ function whisperWords({ input, lang, model, work }) {
         const msg = (err.match(/ERROR: .*/g) || []).pop() || err.trim().split('\n').slice(-3).join(' ');
         fail(msg.replace(/^ERROR: /, ''), { needs: code === 5 ? undefined : 'srt' });
       }
+      fs.rmSync(wav, { force: true });
       const ws = readJson(out, 'whisper words');
       console.log(`  Whisper: ${ws.length} words (SRT: ${srt})`);
       resolve(ws);
@@ -252,7 +256,7 @@ async function words(args) {
     cutSilence: args.cut !== false, settings, fontsDir: FONTS, cacheDir: path.join(work, 'cache'),
     stopAfter: 'words', onProgress: progressPrinter(), onLog: () => {},
   });
-  fs.rmSync(r.jobDir, { recursive: true, force: true });
+  fs.rmSync(path.join(work, 'scratch'), { recursive: true, force: true });
   fs.writeFileSync(path.join(work, 'words.raw.json'), JSON.stringify(r.rawWords));
   fs.writeFileSync(path.join(work, 'words.json'), JSON.stringify(r.words));
   const listing = r.words.map((w, i) => `${i}\t${w.start.toFixed(2)}\t${w.text}`).join('\n');
