@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' file:; font-src 'self'">
+  <title>Prime Reel Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="dot"></span> Prime Reel Studio <small id="version"></small></div>
+    <button id="openSettings" class="ghost">⚙ Settings</button>
+  </header>
+
+  <main class="layout">
+    <section class="panel" id="formPanel">
+      <h2>1. Raw video</h2>
+      <div id="drop" class="drop" tabindex="0">
+        <div id="dropText">Video ahiya mukho (drag &amp; drop) athva <u>click karo</u></div>
+        <div id="videoName" class="file"></div>
+      </div>
+
+      <h2>2. Style</h2>
+      <div id="styles" class="styles"></div>
+
+      <h2>3. Bhasha ane transcription</h2>
+      <div class="row">
+        <label>Bhasha
+          <select id="language">
+            <option value="gu">ગુજરાતી (Gujarati)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label>Transcription
+          <select id="engine">
+            <option value="elevenlabs">ElevenLabs Scribe (Gujarati mate best)</option>
+            <option value="openai">OpenAI Whisper</option>
+            <option value="srt">Mari SRT file</option>
+          </select>
+        </label>
+      </div>
+      <div id="srtRow" class="row hidden">
+        <button id="pickSrt" class="ghost">SRT file pasand karo</button>
+        <span id="srtName" class="file"></span>
+      </div>
+
+      <h2>4. Options</h2>
+      <div class="checks">
+        <label><input type="checkbox" id="cutSilence" checked> Silence kapvi</label>
+        <label><input type="checkbox" id="brollOn" checked> B-roll</label>
+        <label><input type="checkbox" id="musicOn" checked> Background music</label>
+        <label><input type="checkbox" id="sfxOn" checked> Sound effects</label>
+      </div>
+      <div class="row">
+        <label>Music volume <input type="range" id="musicVolume" min="0" max="1" step="0.05" value="0.5"></label>
+        <label>16:9 video hoy to
+          <select id="framing">
+            <option value="crop">Vachche thi crop</option>
+            <option value="blur">Blur background sathe fit</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button id="pickMusic" class="ghost">Potanu music (optional)</button>
+        <span id="musicName" class="file"></span>
+        <button id="clearMusic" class="link hidden">hatavo</button>
+      </div>
+      <label class="block">B-roll keywords (optional, comma thi, AI vagar vaparay)
+        <input type="text" id="brollKeywords" placeholder="money, doctor, office">
+      </label>
+
+      <div class="actions">
+        <button id="start" class="primary" disabled>🎬 Reel banavo</button>
+        <button id="cancel" class="ghost hidden">Cancel</button>
+      </div>
+      <div id="status" class="status hidden">
+        <div class="bar"><div id="barFill"></div></div>
+        <div id="statusText"></div>
+      </div>
+      <div id="error" class="error hidden" role="alert"></div>
+      <div id="warnings" class="warn hidden"></div>
+      <details class="logbox"><summary>Log</summary><pre id="log"></pre></details>
+    </section>
+
+    <section class="panel" id="resultPanel">
+      <div id="empty" class="empty">
+        <p>Reel ahiya dekhashe.</p>
+        <ol>
+          <li>Video pasand karo</li>
+          <li>Style pasand karo</li>
+          <li>"Reel banavo" dabavo</li>
+        </ol>
+        <p class="hint">Pehli vaar: ⚙ Settings ma API keys nakho. Keys vagar pan SRT file thi chale che.</p>
+      </div>
+      <div id="result" class="hidden">
+        <video id="player" controls playsinline></video>
+        <div class="actions">
+          <button id="showFile" class="primary">📂 Folder ma juo</button>
+          <button id="openFile" class="ghost">▶ Bija player ma kholo</button>
+        </div>
+        <div id="resultMeta" class="meta"></div>
+        <h2>Captions sudharo</h2>
+        <p class="hint">Keyword ne *star* ma lakho, jem ke: આજે *આપણે* શીખીશું. Khali line = caption hatavo.</p>
+        <label class="block">Hook title <input type="text" id="hookText"></label>
+        <div id="captionList" class="captions"></div>
+        <div class="actions"><button id="rerender" class="primary">🔁 Pharithi render</button></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog" id="settingsForm">
+      <h2>Settings</h2>
+      <p class="hint" id="encNote"></p>
+      <label class="block">Anthropic (Claude) API key — AI edit plan, B-roll pasandgi
+        <input type="password" id="anthropicKey" autocomplete="off"></label>
+      <label class="block">ElevenLabs API key — Gujarati/Hindi transcription
+        <input type="password" id="elevenlabsKey" autocomplete="off"></label>
+      <label class="block">OpenAI API key — Whisper transcription (optional)
+        <input type="password" id="openaiKey" autocomplete="off"></label>
+      <label class="block">Pexels API key — free B-roll (pexels.com/api)
+        <input type="password" id="pexelsKey" autocomplete="off"></label>
+      <label class="block">Pixabay API key — free B-roll (pixabay.com/api/docs)
+        <input type="password" id="pixabayKey" autocomplete="off"></label>
+      <div class="row">
+        <label>Claude model <input type="text" id="claudeModel"></label>
+        <label>ElevenLabs model <input type="text" id="elevenlabsModel"></label>
+      </div>
+      <div class="row">
+        <button type="button" id="pickBroll" class="ghost">Mara B-roll folder</button>
+        <span id="brollFolder" class="file"></span>
+      </div>
+      <div class="row">
+        <button type="button" id="pickOut" class="ghost">Output folder</button>
+        <span id="outputFolder" class="file"></span>
+      </div>
+      <div class="actions">
+        <button type="button" id="saveSettings" class="primary">Save</button>
+        <button type="button" id="closeSettings" class="ghost">Band karo</button>
+      </div>
+      <div id="settingsMsg" class="hint"></div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+name: Prime Reel Studio - test and build installers
+
+on:
+  push:
+    paths:
+      - 'reel-studio-desktop/**'
+      - '.github/workflows/reel-studio-build.yml'
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: reel-studio-desktop
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+            files: reel-studio-desktop/dist/*.exe
+          - os: macos-latest
+            target: --mac
+            files: reel-studio-desktop/dist/*.dmg
+          - os: ubuntu-latest
+            target: --linux
+            files: reel-studio-desktop/dist/*.AppImage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: reel-studio-desktop/package-lock.json
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Render tests (real FFmpeg, all 3 styles)
+        run: npm run test:e2e
+      - name: Build installer
+        run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prime-Reel-Studio-${{ runner.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
