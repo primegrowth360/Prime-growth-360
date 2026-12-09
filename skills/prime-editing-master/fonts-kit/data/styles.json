@@ -1,0 +1,33 @@
+{
+ "canvas": "1080x1920 (9:16). Sizes are ASS pixels at PlayResX 1080 / PlayResY 1920. Alignment uses numpad layout: 2 bottom-centre, 5 middle-centre, 8 top-centre, 1 bottom-left.",
+ "styles": [
+  {"name": "bold-subtitle", "font": "NotoSansGujarati-Bold.ttf", "size": 72, "primary": "#FFFFFF", "outline_color": "#000000", "outline": 5, "shadow": 2, "align": 2, "margin_v": 520,
+   "use": "Default burned-in Gujarati subtitles: white, black outline, max readability", "preview_bg": "#3A4A5A"},
+  {"name": "box-subtitle", "font": "HindVadodara-SemiBold.ttf", "size": 64, "primary": "#FFFFFF", "box": true, "outline_color": "#000000", "outline": 14, "shadow": 0, "align": 2, "margin_v": 520,
+   "use": "Subtitles on a solid black box - busy or bright footage", "preview_bg": "#D9D9D9"},
+  {"name": "yellow-keyword", "font": "NotoSansGujarati-ExtraBold.ttf", "size": 76, "primary": "#FFD400", "secondary": "#FFFFFF", "outline_color": "#000000", "outline": 6, "shadow": 2, "align": 2, "margin_v": 520,
+   "use": "Highlighted keyword / karaoke word (pair with bold-subtitle for the rest of the line)", "preview_bg": "#2B2B2B"},
+  {"name": "hook-title", "font": "NotoSansGujarati-Black.ttf", "size": 124, "primary": "#FFFFFF", "outline_color": "#000000", "outline": 8, "shadow": 0, "align": 5, "margin_v": 0,
+   "use": "First-3-second hook text, big centre title", "preview_bg": "#1E2A38"},
+  {"name": "friendly-hook", "font": "BalooBhai2-Bold.ttf", "size": 112, "primary": "#FFFFFF", "outline_color": "#6A1B9A", "outline": 7, "shadow": 4, "align": 5, "margin_v": 0,
+   "use": "Friendly, education, kids or how-to titles", "preview_bg": "#F3E5F5"},
+  {"name": "festive-title", "font": "Mogra.ttf", "size": 124, "primary": "#FFC93C", "outline_color": "#7A1E00", "outline": 6, "shadow": 4, "align": 5, "margin_v": 0,
+   "use": "Festival wishes (Diwali, Navratri, Uttarayan), celebration hooks", "preview_bg": "#4A0E0E"},
+  {"name": "ornamental-poster", "font": "Surat-Unicode.ttf", "size": 116, "primary": "#FFFFFF", "outline_color": "#B8001F", "outline": 4, "shadow": 3, "align": 5, "margin_v": 0,
+   "use": "Poster-style one or two words, traditional events", "preview_bg": "#5C0012"},
+  {"name": "calligraphy-quote", "font": "AMDAVAD-UNICODE.ttf", "size": 100, "primary": "#F5E6C8", "outline_color": "#000000", "outline": 0, "shadow": 3, "align": 5, "margin_v": 0,
+   "use": "Emotional quotes, slow cinematic moments, thought lines", "preview_bg": "#2A1F17"},
+  {"name": "documentary-title", "font": "Ekatra-B.ttf", "size": 96, "primary": "#FFFFFF", "outline_color": "#000000", "outline": 0, "shadow": 2, "align": 5, "margin_v": 0,
+   "use": "Documentary chapter titles, facts, dates", "preview_bg": "#151515"},
+  {"name": "news-lower-third", "font": "HindVadodara-Bold.ttf", "size": 58, "primary": "#FFFFFF", "box": true, "outline_color": "#C8102E", "outline": 16, "shadow": 0, "align": 1, "margin_v": 460,
+   "use": "Name / place / source lower third, breaking-news strap", "preview_bg": "#404040"},
+  {"name": "traditional-print", "font": "RAJKOT-UNICODE.ttf", "size": 104, "primary": "#FFFFFF", "outline_color": "#000000", "outline": 3, "shadow": 2, "align": 5, "margin_v": 0,
+   "use": "Classic newspaper / heritage headline", "preview_bg": "#6B4F2A"},
+  {"name": "playful-hand", "font": "Farsan-Regular.ttf", "size": 100, "primary": "#FFFFFF", "outline_color": "#FF4F81", "outline": 5, "shadow": 0, "align": 5, "margin_v": 0,
+   "use": "Casual notes, funny asides, handwritten feel", "preview_bg": "#FFE3EC"},
+  {"name": "minimal-premium", "font": "NotoSansGujarati-Light.ttf", "size": 84, "primary": "#FFFFFF", "outline_color": "#000000", "outline": 0, "shadow": 0, "align": 5, "margin_v": 0,
+   "use": "Premium minimal statement text on clean or blurred backgrounds", "preview_bg": "#0F1A14"},
+  {"name": "soft-handwriting", "font": "BHUJ-UNICODE.ttf", "size": 96, "primary": "#FFFFFF", "outline_color": "#000000", "outline": 0, "shadow": 2, "align": 5, "margin_v": 0,
+   "use": "Soft, personal captions on calm visuals", "preview_bg": "#3D5A6C"}
+ ]
+}

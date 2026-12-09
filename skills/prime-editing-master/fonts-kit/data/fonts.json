@@ -1,0 +1,382 @@
+{
+ "fonts": [
+  {
+   "file": "Aakar.ttf",
+   "family": "aakar",
+   "fullname": "aakar",
+   "weight": 500,
+   "status": "ok",
+   "latin": true,
+   "category": "serif-display",
+   "mood": "bold traditional headline, wide letter spacing",
+   "note": ""
+  },
+  {
+   "file": "AMDAVAD-UNICODE.ttf",
+   "family": "AMDAVAD UNICODE",
+   "fullname": "AMDAVAD UNICODE",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "calligraphic",
+   "mood": "elegant brush calligraphy - quotes, emotional lines",
+   "note": ""
+  },
+  {
+   "file": "BalooBhai2-Bold.ttf",
+   "family": "Baloo Bhai 2",
+   "fullname": "Baloo Bhai 2 Bold",
+   "weight": 700,
+   "status": "ok",
+   "latin": true,
+   "category": "rounded",
+   "mood": "friendly rounded - hooks, education, kids",
+   "note": ""
+  },
+  {
+   "file": "BalooBhai2-Regular.ttf",
+   "family": "Baloo Bhai 2",
+   "fullname": "Baloo Bhai 2 Regular",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "rounded",
+   "mood": "friendly rounded - hooks, education, kids",
+   "note": ""
+  },
+  {
+   "file": "Bhavnagar-Unicode.ttf",
+   "family": "Bhavnagar Unicode",
+   "fullname": "Bhavnagar Unicode",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "calligraphic",
+   "mood": "thin elegant calligraphy, heavy Latin digits",
+   "note": ""
+  },
+  {
+   "file": "BHUJ-UNICODE.ttf",
+   "family": "BHUJ UNICODE",
+   "fullname": "BHUJ UNICODE",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "calligraphic",
+   "mood": "soft light handwriting - quotes, captions on calm visuals",
+   "note": ""
+  },
+  {
+   "file": "Ekatra-B.ttf",
+   "family": "Ekatra",
+   "fullname": "Ekatra Bold",
+   "weight": 700,
+   "status": "ok",
+   "latin": true,
+   "category": "traditional",
+   "mood": "classic print - documentary titles, news",
+   "note": ""
+  },
+  {
+   "file": "Ekatra.ttf",
+   "family": "Ekatra",
+   "fullname": "Ekatra",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "traditional",
+   "mood": "classic print - documentary titles, news",
+   "note": ""
+  },
+  {
+   "file": "Farsan-Regular.ttf",
+   "family": "Farsan",
+   "fullname": "Farsan Regular",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "handwritten",
+   "mood": "casual italic handwriting - playful, notes",
+   "note": ""
+  },
+  {
+   "file": "HindVadodara-Bold.ttf",
+   "family": "Hind Vadodara",
+   "fullname": "Hind Vadodara Bold",
+   "weight": 700,
+   "status": "ok",
+   "latin": true,
+   "category": "sans",
+   "mood": "clean modern UI sans - subtitles, lower thirds, cards",
+   "note": ""
+  },
+  {
+   "file": "HindVadodara-Light.ttf",
+   "family": "Hind Vadodara",
+   "fullname": "Hind Vadodara Light",
+   "weight": 300,
+   "status": "ok",
+   "latin": true,
+   "category": "sans",
+   "mood": "clean modern UI sans - subtitles, lower thirds, cards",
+   "note": ""
+  },
+  {
+   "file": "HindVadodara-Medium.ttf",
+   "family": "Hind Vadodara",
+   "fullname": "Hind Vadodara Medium",
+   "weight": 500,
+   "status": "ok",
+   "latin": true,
+   "category": "sans",
+   "mood": "clean modern UI sans - subtitles, lower thirds, cards",
+   "note": ""
+  },
+  {
+   "file": "HindVadodara-Regular.ttf",
+   "family": "Hind Vadodara",
+   "fullname": "Hind Vadodara Regular",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "sans",
+   "mood": "clean modern UI sans - subtitles, lower thirds, cards",
+   "note": ""
+  },
+  {
+   "file": "HindVadodara-SemiBold.ttf",
+   "family": "Hind Vadodara",
+   "fullname": "Hind Vadodara SemiBold",
+   "weight": 600,
+   "status": "ok",
+   "latin": true,
+   "category": "sans",
+   "mood": "clean modern UI sans - subtitles, lower thirds, cards",
+   "note": ""
+  },
+  {
+   "file": "Lohit_Gujarati.ttf",
+   "family": "Lohit Gujarati",
+   "fullname": "Lohit Gujarati",
+   "weight": 400,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "plain neutral sans - fallback",
+   "note": "Gujarati only, no Latin letters (digits fall back)"
+  },
+  {
+   "file": "Mogra.ttf",
+   "family": "Mogra",
+   "fullname": "Mogra Regular",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "display",
+   "mood": "heavy brush display - festive, bold hooks",
+   "note": ""
+  },
+  {
+   "file": "NotoSansGujarati-Black.ttf",
+   "family": "Noto Sans Gujarati",
+   "fullname": "Noto Sans Gujarati Black",
+   "weight": 900,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "most reliable sans, 9 weights - default for subtitles",
+   "note": "No Latin letters: pair with an English font for mixed lines"
+  },
+  {
+   "file": "NotoSansGujarati-Bold.ttf",
+   "family": "Noto Sans Gujarati",
+   "fullname": "Noto Sans Gujarati Bold",
+   "weight": 700,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "most reliable sans, 9 weights - default for subtitles",
+   "note": "No Latin letters: pair with an English font for mixed lines"
+  },
+  {
+   "file": "NotoSansGujarati-ExtraBold.ttf",
+   "family": "Noto Sans Gujarati",
+   "fullname": "Noto Sans Gujarati ExtraBold",
+   "weight": 800,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "most reliable sans, 9 weights - default for subtitles",
+   "note": "No Latin letters: pair with an English font for mixed lines"
+  },
+  {
+   "file": "NotoSansGujarati-ExtraLight.ttf",
+   "family": "Noto Sans Gujarati",
+   "fullname": "Noto Sans Gujarati ExtraLight",
+   "weight": 200,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "most reliable sans, 9 weights - default for subtitles",
+   "note": "No Latin letters: pair with an English font for mixed lines"
+  },
+  {
+   "file": "NotoSansGujarati-Light.ttf",
+   "family": "Noto Sans Gujarati",
+   "fullname": "Noto Sans Gujarati Light",
+   "weight": 300,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "most reliable sans, 9 weights - default for subtitles",
+   "note": "No Latin letters: pair with an English font for mixed lines"
+  },
+  {
+   "file": "NotoSansGujarati-Medium.ttf",
+   "family": "Noto Sans Gujarati",
+   "fullname": "Noto Sans Gujarati Medium",
+   "weight": 500,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "most reliable sans, 9 weights - default for subtitles",
+   "note": "No Latin letters: pair with an English font for mixed lines"
+  },
+  {
+   "file": "NotoSansGujarati-Regular.ttf",
+   "family": "Noto Sans Gujarati",
+   "fullname": "Noto Sans Gujarati Regular",
+   "weight": 400,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "most reliable sans, 9 weights - default for subtitles",
+   "note": "No Latin letters: pair with an English font for mixed lines"
+  },
+  {
+   "file": "NotoSansGujarati-SemiBold.ttf",
+   "family": "Noto Sans Gujarati",
+   "fullname": "Noto Sans Gujarati SemiBold",
+   "weight": 600,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "most reliable sans, 9 weights - default for subtitles",
+   "note": "No Latin letters: pair with an English font for mixed lines"
+  },
+  {
+   "file": "NotoSansGujarati-Thin.ttf",
+   "family": "Noto Sans Gujarati",
+   "fullname": "Noto Sans Gujarati Thin",
+   "weight": 100,
+   "status": "ok",
+   "latin": false,
+   "category": "sans",
+   "mood": "most reliable sans, 9 weights - default for subtitles",
+   "note": "No Latin letters: pair with an English font for mixed lines"
+  },
+  {
+   "file": "Padmaa.ttf",
+   "family": "padmaa",
+   "fullname": "padmaa",
+   "weight": 500,
+   "status": "ok",
+   "latin": true,
+   "category": "traditional",
+   "mood": "bookish textbook print",
+   "note": ""
+  },
+  {
+   "file": "Padmaa_Bold.ttf",
+   "family": "padmaa-Bold.1.1",
+   "fullname": "padmaa-Bold.1.1",
+   "weight": 700,
+   "status": "ok",
+   "latin": true,
+   "category": "traditional",
+   "mood": "bold bookish print - titles",
+   "note": ""
+  },
+  {
+   "file": "RAJKOT-UNICODE.ttf",
+   "family": "RAJKOT UNICODE",
+   "fullname": "RAJKOT UNICODE",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "traditional",
+   "mood": "bold calligraphic print - headlines",
+   "note": ""
+  },
+  {
+   "file": "Rekha.ttf",
+   "family": "Rekha",
+   "fullname": "Rekha",
+   "weight": 500,
+   "status": "ok",
+   "latin": true,
+   "category": "traditional",
+   "mood": "wide classic print - titles",
+   "note": ""
+  },
+  {
+   "file": "Samyak_Gujarati.ttf",
+   "family": "Samyak Gujarati",
+   "fullname": "Samyak Gujarati",
+   "weight": 500,
+   "status": "caution",
+   "latin": false,
+   "category": "sans",
+   "mood": "plain sans",
+   "note": "Gujarati glyphs are tiny: scale font size ~170%"
+  },
+  {
+   "file": "Shrikhand-Regular.ttf",
+   "family": "Shrikhand",
+   "fullname": "Shrikhand Regular",
+   "weight": 400,
+   "status": "caution",
+   "latin": true,
+   "category": "display",
+   "mood": "fat italic retro - punchy one-word hooks",
+   "note": "Some conjuncts (e.g. shra) look unusual; check a preview before use"
+  },
+  {
+   "file": "Surat-Unicode.ttf",
+   "family": "Surat Unicode",
+   "fullname": "Surat Unicode",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "decorative",
+   "mood": "ornamental heavy - festival posters, big single words",
+   "note": ""
+  },
+  {
+   "file": "VADODARA-UNICODE.ttf",
+   "family": "VADODARA UNICODE",
+   "fullname": "VADODARA UNICODE",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "decorative",
+   "mood": "ornamental double-stroke - festive titles, short words only",
+   "note": ""
+  },
+  {
+   "file": "VIJAYA-UNICODE.ttf",
+   "family": "VIJAYA UNICODE",
+   "fullname": "VIJAYA UNICODE",
+   "weight": 400,
+   "status": "ok",
+   "latin": true,
+   "category": "calligraphic",
+   "mood": "light elegant handwriting",
+   "note": ""
+  }
+ ],
+ "status_legend": {
+  "ok": "Safe for Unicode Gujarati in ffmpeg/libass (verified by render)",
+  "caution": "Works but check a preview first (see note)"
+ }
+}
