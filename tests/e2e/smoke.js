@@ -169,6 +169,19 @@ const ROUTES = ['dashboard', 'customers', 'onboarding', 'repeat', 'payments', 's
   await p2.waitForTimeout(400);
   await p2.screenshot({ path: path.join(OUT, 'p-payment-sheet.png') });
 
+  // forgot passcode: real clicks prove the dialog sits above the lock screen; erase leads to a fresh setup
+  const p3 = await phone.newPage();
+  p3.on('pageerror', (e) => problems.push('forgot pageerror: ' + e.message));
+  await p3.goto(URL);
+  await p3.waitForSelector('#lock-forgot');
+  await p3.waitForTimeout(1000); // let the lock card finish its entrance animation
+  await p3.click('#lock-forgot', { timeout: 5000 });
+  await p3.fill('#dlg-type', 'ERASE', { timeout: 5000 });
+  await p3.screenshot({ path: path.join(OUT, 'p-forgot.png') });
+  await p3.click('.dialog [data-r="1"]', { timeout: 5000 });
+  await p3.waitForSelector('#lock-pass2', { timeout: 5000 });
+  if (await p3.evaluate(() => localStorage.getItem('pg360-vault'))) problems.push('forgot passcode did not erase the vault');
+
   await browser.close();
   if (problems.length) { console.log('QC FAILED\n- ' + problems.join('\n- ')); process.exit(1); }
   console.log('QC PASSED: all screens rendered, no errors, storage encrypted. Screenshots in ' + OUT);
