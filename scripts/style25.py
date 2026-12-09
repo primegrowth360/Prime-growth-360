@@ -319,15 +319,29 @@ CAPS_SRC = [   # source times; *...* = magenta keyword
     (73.38, 77.64, ["इस बात का *ध्यान* रखिए,", "*धन्यवाद*"]),
 ]
 CAPS_SRC = [(TM(a), TM(b), c) for a, b, c in CAPS_SRC]
+# word timing follows the real voice: time is spread over voiced 10 ms frames of vtight.wav, not wall-clock
+import soundfile as _sf
+_va, _vsr = _sf.read(os.path.join(WD, "vtight.wav"), dtype="float32")
+if _va.ndim > 1: _va = _va.mean(1)
+_hop = int(_vsr * 0.01); _e = np.array([np.sqrt((_va[i:i + _hop] ** 2).mean()) for i in range(0, len(_va) - _hop, _hop)])
+_db = 20 * np.log10(_e + 1e-9); _act = (_db > np.percentile(_db, 95) - 30).astype(np.float32)
+_CUM = np.concatenate([[0.0], np.cumsum(_act) * 0.01])
+def VT(a, b, f):
+    i0, i1 = int(a * 100), max(int(a * 100) + 1, min(len(_CUM) - 1, int(b * 100)))
+    c = _CUM[i0:i1 + 1] - _CUM[i0]; tot = c[-1]
+    if tot < 0.05: return a + (b - a) * f
+    return a + int(np.searchsorted(c, f * tot - 1e-6)) * 0.01
 CAPS = []
 for a, b, chunks in CAPS_SRC:
-    lens = [len(c.replace("*", "")) for c in chunks]; acc = a
+    lens = [len(c.replace("*", "").replace(" ", "")) for c in chunks]; tot = sum(lens); acc = 0; rows = []
     for c, L in zip(chunks, lens):
-        d = (b - a) * L / sum(lens)
         toks = [(m.group(1), True) if m.group(1) else (m.group(2), False) for m in re.finditer(r"\*([^*]+)\*|(\S+)", c)]
-        wl = [len(x) for x, _ in toks]; tw = acc; words = []
-        for (x, k), l in zip(toks, wl): words.append((x, k, tw)); tw += d * 0.85 * l / sum(wl)
-        CAPS.append((acc, acc + d, words)); acc += d
+        words = []; cc = acc
+        for x, k in toks:
+            words.append((x, k, max(a, VT(a, b, cc / tot) - 0.06))); cc += len(x.replace(" ", ""))
+        rows.append([max(a, VT(a, b, acc / tot) - 0.08), words]); acc += L
+    for j, (s0, words) in enumerate(rows):
+        CAPS.append((s0, rows[j + 1][0] if j + 1 < len(rows) else b, words))
 def captions(cv, t, y_base):
     for a, b, words in CAPS:
         if a <= t < b:
@@ -447,8 +461,8 @@ if __name__ == "__main__":
             t = float(x); cv2.imwrite(os.path.join(WD, "st", f"{t:06.2f}.jpg"), frame(t)[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 88])
     elif MODE == "chunk":
         i, n = int(sys.argv[3]), int(sys.argv[4]); total = int(round(END * FPS)); a, b = total * i // n, total * (i + 1) // n
-        os.makedirs(os.path.join(WD, "ch25"), exist_ok=True)
+        os.makedirs(os.path.join(WD, "ch25b"), exist_ok=True)
         pp = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
-                               "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", os.path.join(WD, "ch25", f"c{i}.mp4")], stdin=subprocess.PIPE)
+                               "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", os.path.join(WD, "ch25b", f"c{i}.mp4")], stdin=subprocess.PIPE)
         for f in range(a, b): pp.stdin.write(frame(f / FPS).tobytes())
         pp.stdin.close(); pp.wait(); print("done", i, flush=True)

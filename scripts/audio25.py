@@ -62,7 +62,11 @@ for k in range(int(D/bar)+2):
     add(pad,x*np.minimum(tt/.6,1)*np.minimum((n/sr-tt)/.3,1),k*bar,1)
 pad=lp(pad,1800); mus+=nz(pad)*.12
 mus*=np.minimum(t/.05,1)*np.clip((D-t)/0.8,0,1)
-v,_=sf.read('c26/vtight.wav',dtype='float32'); voice=np.zeros(N); voice[:min(N,len(v))]=v[:N]
+v,_vsr=sf.read('c26/vtight.wav',dtype='float32'); v=v.mean(1) if v.ndim>1 else v
+if _vsr!=sr:
+    from scipy.signal import resample_poly; from math import gcd; _g=gcd(sr,_vsr); v=resample_poly(v,sr//_g,_vsr//_g)
+v=v[int(0.04*sr):]   # processing-chain latency measured vs camera audio
+voice=np.zeros(N); voice[:min(N,len(v))]=v[:N]
 e_=lp(np.abs(voice),7)*6; mus*=1-np.clip(e_,0,.25)
 # ---------- 17 different beat SFX, one every 4 s ----------
 def whoosh(L=.35,up=True):
@@ -217,4 +221,4 @@ for a_,b_,k,p in SEG:
 add(sfx,nz(s_boom()),0.12,g(-15)); 
 vr=np.sqrt((voice[int(1*sr):int((END-1)*sr)]**2).mean()); mr=np.sqrt((mus[int(1*sr):int((END-1)*sr)]**2).mean())
 mix=voice+mus*vr/(mr+1e-9)*g(-7.0)+sfx; mix=np.tanh(mix/(np.abs(mix).max()+1e-9)*1.2)*.95
-sf.write('c26/mix25.wav',np.stack([mix,mix],1).astype(np.float32),sr); print('ok')
+sf.write('c26/mix25b.wav',np.stack([mix,mix],1).astype(np.float32),sr); print('ok')
