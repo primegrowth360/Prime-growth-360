@@ -137,6 +137,8 @@
     doc.body.classList.remove('locked');
     lastActive = Date.now();
     render();
+    var st = S.settings();
+    if (st.sheetsAuto && SH.sheetIdFrom(st.sheetId)) setTimeout(function () { runSync(true); }, 2500);
   }
 
   function lock() {
@@ -180,20 +182,50 @@
     if (syncing || !S.ready()) return Promise.resolve();
     syncing = true;
     setSyncStatus('Syncing to Google Sheets…', 'busy');
-    return SH.syncAny(S.snapshot()).then(function (out) {
+    var link = S.settings().sheetId;
+    var pull = SH.sheetIdFrom(link) ? SH.pullConnector(S.snapshot(), link) : Promise.resolve(null);
+    return pull.then(function (plan) {
+      var added = applyImport(plan);
+      return SH.syncAny(S.snapshot()).then(function (out) { out.added = added; return out; });
+    }).then(function (out) {
       syncing = false;
       var now = new Date().toISOString();
       // write lastSync without triggering another sync
       S.settings().lastSync = now;
       clearTimeout(saveTimer); saveTimer = setTimeout(flush, 150);
       setSyncStatus('Synced ' + new Date(now).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), 'ok');
-      if (!quiet) ui.toast(out.opaque ? 'Sent to Google Sheets' : 'Google Sheets updated: ' + Object.keys(out.counts || {}).length + ' tabs', 'good');
+      var a = out.added;
+      if (a && (a.customers || a.payments)) {
+        ui.toast('From your Google Sheet: ' + [a.customers ? a.customers + ' new customer' + (a.customers > 1 ? 's' : '') : '', a.payments ? a.payments + ' new payment' + (a.payments > 1 ? 's' : '') : ''].filter(Boolean).join(' and ') + ' added' + (a.skipped ? '. ' + a.skipped + ' incomplete row' + (a.skipped > 1 ? 's' : '') + ' skipped' : ''), 'good');
+        render();
+      } else if (!quiet) ui.toast(out.opaque ? 'Sent to Google Sheets' : 'Google Sheets updated: ' + Object.keys(out.counts || {}).length + ' tabs' + (a && a.skipped ? '. ' + a.skipped + ' incomplete payment row' + (a.skipped > 1 ? 's' : '') + ' skipped (needs date, customer and amount)' : ''), 'good');
     }, function (e) {
       syncing = false;
       setSyncStatus('Sync failed', 'bad');
       if (!quiet) ui.toast(e.message, 'bad');
     });
   }
+
+  /** Add the new rows found in the sheet. Returns counts. */
+  function applyImport(plan) {
+    var res = { customers: 0, payments: 0, skipped: plan ? plan.skipped : 0 };
+    if (!plan || !S.ready()) return res;
+    if (plan.customers.length) { S.bulkInsert('customers', plan.customers); res.customers = plan.customers.length; }
+    if (plan.payments.length) {
+      var nos = S.list('payments').map(function (x) { return x.receiptNo; }).filter(Boolean);
+      var prefix = S.settings().receiptPrefix || 'RCPT-';
+      plan.payments.forEach(function (p) { p.receiptNo = U.nextInvoiceNumber(nos, prefix); nos.push(p.receiptNo); });
+      S.bulkInsert('payments', plan.payments);
+      res.payments = plan.payments.length;
+    }
+    return res;
+  }
+  // With auto-sync on, pick up rows typed into the sheet every few minutes.
+  setInterval(function () {
+    if (!S.ready() || doc.hidden) return;
+    var s = S.settings();
+    if (s.sheetsAuto && SH.sheetIdFrom(s.sheetId)) runSync(true);
+  }, 5 * 60 * 1000);
 
   /* ---------- router ---------- */
   var ROUTES = [

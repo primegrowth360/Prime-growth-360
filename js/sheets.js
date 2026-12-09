@@ -129,7 +129,7 @@
 
   /* ---------- Direct connection through the viewer's Google Sheets connector (inside claude.ai) ---------- */
   var SERVER = 'Google Sheets';
-  var TOOLS = ['get_spreadsheet', 'update_spreadsheet', 'batch_clear_values', 'update_values'];
+  var TOOLS = ['get_spreadsheet', 'get_values', 'update_spreadsheet', 'batch_clear_values', 'update_values'];
   var mcpReady = null;
   function connector() {
     if (!mcpReady) mcpReady = (root.claude && typeof root.claude.use === 'function') ? root.claude.use('mcp').catch(function () { return null; }) : Promise.resolve(null);
@@ -236,6 +236,158 @@
     });
   }
 
+  /* ---------- Reading new rows typed into the sheet (sheet → app) ---------- */
+  var MODES = ['UPI', 'Cash', 'Bank Transfer', 'Cheque', 'Card', 'Other'];
+  var ALIASES = {
+    name: ['name', 'customer name', 'party', 'party name', 'client', 'client name'],
+    company: ['company', 'firm', 'business'],
+    phone: ['phone', 'mobile', 'mobile no', 'phone no', 'contact', 'whatsapp'],
+    email: ['email', 'e-mail', 'mail'],
+    city: ['city', 'town', 'location'],
+    type: ['type'], source: ['source', 'lead source'], tags: ['tags'], notes: ['notes', 'note', 'remarks'],
+    date: ['date', 'payment date', 'paid on'],
+    customer: ['customer', 'customer name', 'party', 'party name', 'client', 'name'],
+    invoice: ['invoice', 'invoice no', 'invoice number', 'bill', 'bill no'],
+    amount: ['amount', 'amt', 'paid', 'amount paid', 'received'],
+    mode: ['mode', 'payment mode', 'method'],
+    reference: ['reference', 'ref', 'utr', 'transaction id', 'cheque no'],
+    note: ['note', 'notes', 'remarks', 'remark'],
+  };
+
+  function headerIndex(header, fields) {
+    var h = header.map(function (x) { return String(x == null ? '' : x).trim().toLowerCase(); });
+    var idx = {};
+    fields.forEach(function (f) {
+      var i = -1;
+      ALIASES[f].some(function (a) { i = h.indexOf(a); return i >= 0; });
+      idx[f] = i;
+    });
+    return idx;
+  }
+  function cell(row, i) { return i >= 0 && row[i] != null ? String(row[i]).trim() : ''; }
+  function digits(x) { return String(x || '').replace(/\D/g, '').slice(-10); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function validDate(y, m, d) { var t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? y + '-' + pad(m) + '-' + pad(d) : null; }
+
+  /** Every date a cell could mean, Indian day/month order first. */
+  function dateCandidates(v) {
+    var t = String(v == null ? '' : v).trim();
+    var m, out = [];
+    if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t))) out.push(validDate(+m[1], +m[2], +m[3]));
+    else if ((m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/.exec(t))) {
+      var y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+      out.push(validDate(y, +m[2], +m[1]), validDate(y, +m[1], +m[2]));
+    } else if (/^\d{5}(\.\d+)?$/.test(t)) {
+      var d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+t) * 86400000);
+      out.push(d.toISOString().slice(0, 10));
+    } else if (t) {
+      var p = new Date(t + ' UTC');
+      if (!isNaN(p)) out.push(p.toISOString().slice(0, 10));
+    }
+    return out.filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  }
+  function amountOf(v) {
+    if (typeof v === 'number') return v;
+    var n = parseFloat(String(v || '').replace(/[^0-9.\-]/g, ''));
+    return isFinite(n) ? n : NaN;
+  }
+
+  /**
+   * Work out what in the sheet is new. Pure: returns
+   * { customers: [new customer records], payments: [new payment records], skipped }.
+   * Rows the app wrote itself match existing records and are left alone.
+   */
+  function planImport(db, tables, now) {
+    now = now || new Date().toISOString();
+    var plan = { customers: [], payments: [], skipped: 0 };
+    var byName = {}, byPhone = {}, byLabel = {};
+    function index(c) {
+      byName[c.name.trim().toLowerCase()] = c.id;
+      byLabel[(c.name + (c.company ? ' (' + c.company + ')' : '')).trim().toLowerCase()] = c.id;
+      var ph = digits(c.phone); if (ph.length === 10) byPhone[ph] = c.id;
+    }
+    db.customers.forEach(index);
+    function findCustomer(label, phone) {
+      var l = String(label || '').trim().toLowerCase();
+      if (l && byLabel[l]) return byLabel[l];
+      if (l && byName[l]) return byName[l];
+      var bare = l.replace(/\s*\(.*\)\s*$/, '');
+      if (bare && byName[bare]) return byName[bare];
+      var ph = digits(phone);
+      return ph.length === 10 ? byPhone[ph] || null : null;
+    }
+    function addCustomer(fields) {
+      var c = Object.assign({ id: U.uid(), type: 'Customer', source: 'Google Sheet', createdAt: now, updatedAt: now }, fields);
+      plan.customers.push(c); index(c);
+      return c.id;
+    }
+
+    var ct = tables.Customers || [];
+    if (ct.length > 1) {
+      var ci = headerIndex(ct[0], ['name', 'company', 'phone', 'email', 'city', 'type', 'source', 'tags', 'notes']);
+      ct.slice(1).forEach(function (r) {
+        var name = cell(r, ci.name);
+        if (!name) return;
+        if (findCustomer(name, cell(r, ci.phone))) return;
+        var f = { name: name, company: cell(r, ci.company), phone: cell(r, ci.phone), email: cell(r, ci.email), city: cell(r, ci.city), tags: cell(r, ci.tags), notes: cell(r, ci.notes) };
+        if (cell(r, ci.type)) f.type = cell(r, ci.type);
+        if (cell(r, ci.source)) f.source = cell(r, ci.source);
+        addCustomer(f);
+      });
+    }
+
+    var pt = tables.Payments || [];
+    if (pt.length > 1) {
+      var pi = headerIndex(pt[0], ['date', 'customer', 'invoice', 'amount', 'mode', 'reference', 'note']);
+      var invByNo = {};
+      db.invoices.forEach(function (i) { invByNo[String(i.number).toLowerCase()] = i; });
+      var seen = {};
+      function key(date, cid, amt, ref) { return date + '|' + cid + '|' + U.round2(amt) + '|' + String(ref || '').trim().toLowerCase(); }
+      db.payments.forEach(function (p) { seen[key(p.date, p.customerId, p.amount, p.reference)] = 1; });
+      pt.slice(1).forEach(function (r) {
+        var dates = dateCandidates(pi.date >= 0 ? r[pi.date] : '');
+        var amt = amountOf(pi.amount >= 0 ? r[pi.amount] : '');
+        var label = cell(r, pi.customer);
+        if (!label && !(amt > 0) && !dates.length) return; // empty row
+        if (!dates.length || !(amt > 0) || !label) { plan.skipped++; return; }
+        var inv = invByNo[cell(r, pi.invoice).toLowerCase()] || null;
+        var cid = findCustomer(label) || (inv && inv.customerId) || addCustomer({ name: label.replace(/\s*\(.*\)\s*$/, '') || label });
+        var ref = cell(r, pi.reference);
+        if (dates.some(function (d) { return seen[key(d, cid, amt, ref)]; })) return;
+        seen[key(dates[0], cid, amt, ref)] = 1;
+        var modeRaw = cell(r, pi.mode).toLowerCase();
+        var mode = MODES.filter(function (m) { return m.toLowerCase() === modeRaw; })[0] || (/upi|gpay|phonepe|paytm/.test(modeRaw) ? 'UPI' : /bank|neft|rtgs|imps/.test(modeRaw) ? 'Bank Transfer' : modeRaw ? 'Other' : 'UPI');
+        plan.payments.push({ id: U.uid(), date: dates[0], customerId: cid, invoiceId: inv && inv.customerId === cid ? inv.id : '', amount: U.round2(amt), mode: mode, reference: ref, note: cell(r, pi.note) || 'From Google Sheet', createdAt: now, updatedAt: now });
+      });
+    }
+    return plan;
+  }
+
+  function valuesFrom(payload) {
+    var p = payload;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (x) { return []; } }
+    var v = p && (p.values || (p.valueRange && p.valueRange.values));
+    return Array.isArray(v) ? v : [];
+  }
+
+  /** Read the Customers and Payments tabs and plan what to add. A missing tab counts as empty. */
+  function pullConnector(db, spreadsheetId) {
+    return connector().then(function (mcp) {
+      var id = sheetIdFrom(spreadsheetId);
+      if (!mcp || !id) return { customers: [], payments: [], skipped: 0 };
+      function read(tab) {
+        return mcp.callTool(SERVER, 'get_values', { spreadsheetId: id, range: quoteSheet(tab) + '!A1:Z5000' }, { cache: false })
+          .then(function (r) { return valuesFrom(r && r.payload); }, function (e) {
+            if (e && e.code === 'tool_error') return []; // tab not there yet
+            throw friendly(e);
+          });
+      }
+      return read('Customers').then(function (c) {
+        return read('Payments').then(function (p) { return planImport(db, { Customers: c, Payments: p }); });
+      });
+    });
+  }
+
   /** Sync using whichever link is set: the connector (sheet link) first, else the Apps Script URL. */
   function syncAny(db) {
     var s = db.settings;
@@ -245,7 +397,7 @@
 
   function linked(s) { return !!(sheetIdFrom(s.sheetId) || validUrl(s.sheetsUrl)); }
 
-  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows };
+  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows, planImport: planImport, pullConnector: pullConnector, dateCandidates: dateCandidates };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CRM = root.CRM || {};
   root.CRM.sheets = api;

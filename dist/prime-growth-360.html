@@ -1970,7 +1970,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
 
   /* ---------- Direct connection through the viewer's Google Sheets connector (inside claude.ai) ---------- */
   var SERVER = 'Google Sheets';
-  var TOOLS = ['get_spreadsheet', 'update_spreadsheet', 'batch_clear_values', 'update_values'];
+  var TOOLS = ['get_spreadsheet', 'get_values', 'update_spreadsheet', 'batch_clear_values', 'update_values'];
   var mcpReady = null;
   function connector() {
     if (!mcpReady) mcpReady = (root.claude && typeof root.claude.use === 'function') ? root.claude.use('mcp').catch(function () { return null; }) : Promise.resolve(null);
@@ -2077,6 +2077,158 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     });
   }
 
+  /* ---------- Reading new rows typed into the sheet (sheet → app) ---------- */
+  var MODES = ['UPI', 'Cash', 'Bank Transfer', 'Cheque', 'Card', 'Other'];
+  var ALIASES = {
+    name: ['name', 'customer name', 'party', 'party name', 'client', 'client name'],
+    company: ['company', 'firm', 'business'],
+    phone: ['phone', 'mobile', 'mobile no', 'phone no', 'contact', 'whatsapp'],
+    email: ['email', 'e-mail', 'mail'],
+    city: ['city', 'town', 'location'],
+    type: ['type'], source: ['source', 'lead source'], tags: ['tags'], notes: ['notes', 'note', 'remarks'],
+    date: ['date', 'payment date', 'paid on'],
+    customer: ['customer', 'customer name', 'party', 'party name', 'client', 'name'],
+    invoice: ['invoice', 'invoice no', 'invoice number', 'bill', 'bill no'],
+    amount: ['amount', 'amt', 'paid', 'amount paid', 'received'],
+    mode: ['mode', 'payment mode', 'method'],
+    reference: ['reference', 'ref', 'utr', 'transaction id', 'cheque no'],
+    note: ['note', 'notes', 'remarks', 'remark'],
+  };
+
+  function headerIndex(header, fields) {
+    var h = header.map(function (x) { return String(x == null ? '' : x).trim().toLowerCase(); });
+    var idx = {};
+    fields.forEach(function (f) {
+      var i = -1;
+      ALIASES[f].some(function (a) { i = h.indexOf(a); return i >= 0; });
+      idx[f] = i;
+    });
+    return idx;
+  }
+  function cell(row, i) { return i >= 0 && row[i] != null ? String(row[i]).trim() : ''; }
+  function digits(x) { return String(x || '').replace(/\D/g, '').slice(-10); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function validDate(y, m, d) { var t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? y + '-' + pad(m) + '-' + pad(d) : null; }
+
+  /** Every date a cell could mean, Indian day/month order first. */
+  function dateCandidates(v) {
+    var t = String(v == null ? '' : v).trim();
+    var m, out = [];
+    if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t))) out.push(validDate(+m[1], +m[2], +m[3]));
+    else if ((m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/.exec(t))) {
+      var y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+      out.push(validDate(y, +m[2], +m[1]), validDate(y, +m[1], +m[2]));
+    } else if (/^\d{5}(\.\d+)?$/.test(t)) {
+      var d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+t) * 86400000);
+      out.push(d.toISOString().slice(0, 10));
+    } else if (t) {
+      var p = new Date(t + ' UTC');
+      if (!isNaN(p)) out.push(p.toISOString().slice(0, 10));
+    }
+    return out.filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  }
+  function amountOf(v) {
+    if (typeof v === 'number') return v;
+    var n = parseFloat(String(v || '').replace(/[^0-9.\-]/g, ''));
+    return isFinite(n) ? n : NaN;
+  }
+
+  /**
+   * Work out what in the sheet is new. Pure: returns
+   * { customers: [new customer records], payments: [new payment records], skipped }.
+   * Rows the app wrote itself match existing records and are left alone.
+   */
+  function planImport(db, tables, now) {
+    now = now || new Date().toISOString();
+    var plan = { customers: [], payments: [], skipped: 0 };
+    var byName = {}, byPhone = {}, byLabel = {};
+    function index(c) {
+      byName[c.name.trim().toLowerCase()] = c.id;
+      byLabel[(c.name + (c.company ? ' (' + c.company + ')' : '')).trim().toLowerCase()] = c.id;
+      var ph = digits(c.phone); if (ph.length === 10) byPhone[ph] = c.id;
+    }
+    db.customers.forEach(index);
+    function findCustomer(label, phone) {
+      var l = String(label || '').trim().toLowerCase();
+      if (l && byLabel[l]) return byLabel[l];
+      if (l && byName[l]) return byName[l];
+      var bare = l.replace(/\s*\(.*\)\s*$/, '');
+      if (bare && byName[bare]) return byName[bare];
+      var ph = digits(phone);
+      return ph.length === 10 ? byPhone[ph] || null : null;
+    }
+    function addCustomer(fields) {
+      var c = Object.assign({ id: U.uid(), type: 'Customer', source: 'Google Sheet', createdAt: now, updatedAt: now }, fields);
+      plan.customers.push(c); index(c);
+      return c.id;
+    }
+
+    var ct = tables.Customers || [];
+    if (ct.length > 1) {
+      var ci = headerIndex(ct[0], ['name', 'company', 'phone', 'email', 'city', 'type', 'source', 'tags', 'notes']);
+      ct.slice(1).forEach(function (r) {
+        var name = cell(r, ci.name);
+        if (!name) return;
+        if (findCustomer(name, cell(r, ci.phone))) return;
+        var f = { name: name, company: cell(r, ci.company), phone: cell(r, ci.phone), email: cell(r, ci.email), city: cell(r, ci.city), tags: cell(r, ci.tags), notes: cell(r, ci.notes) };
+        if (cell(r, ci.type)) f.type = cell(r, ci.type);
+        if (cell(r, ci.source)) f.source = cell(r, ci.source);
+        addCustomer(f);
+      });
+    }
+
+    var pt = tables.Payments || [];
+    if (pt.length > 1) {
+      var pi = headerIndex(pt[0], ['date', 'customer', 'invoice', 'amount', 'mode', 'reference', 'note']);
+      var invByNo = {};
+      db.invoices.forEach(function (i) { invByNo[String(i.number).toLowerCase()] = i; });
+      var seen = {};
+      function key(date, cid, amt, ref) { return date + '|' + cid + '|' + U.round2(amt) + '|' + String(ref || '').trim().toLowerCase(); }
+      db.payments.forEach(function (p) { seen[key(p.date, p.customerId, p.amount, p.reference)] = 1; });
+      pt.slice(1).forEach(function (r) {
+        var dates = dateCandidates(pi.date >= 0 ? r[pi.date] : '');
+        var amt = amountOf(pi.amount >= 0 ? r[pi.amount] : '');
+        var label = cell(r, pi.customer);
+        if (!label && !(amt > 0) && !dates.length) return; // empty row
+        if (!dates.length || !(amt > 0) || !label) { plan.skipped++; return; }
+        var inv = invByNo[cell(r, pi.invoice).toLowerCase()] || null;
+        var cid = findCustomer(label) || (inv && inv.customerId) || addCustomer({ name: label.replace(/\s*\(.*\)\s*$/, '') || label });
+        var ref = cell(r, pi.reference);
+        if (dates.some(function (d) { return seen[key(d, cid, amt, ref)]; })) return;
+        seen[key(dates[0], cid, amt, ref)] = 1;
+        var modeRaw = cell(r, pi.mode).toLowerCase();
+        var mode = MODES.filter(function (m) { return m.toLowerCase() === modeRaw; })[0] || (/upi|gpay|phonepe|paytm/.test(modeRaw) ? 'UPI' : /bank|neft|rtgs|imps/.test(modeRaw) ? 'Bank Transfer' : modeRaw ? 'Other' : 'UPI');
+        plan.payments.push({ id: U.uid(), date: dates[0], customerId: cid, invoiceId: inv && inv.customerId === cid ? inv.id : '', amount: U.round2(amt), mode: mode, reference: ref, note: cell(r, pi.note) || 'From Google Sheet', createdAt: now, updatedAt: now });
+      });
+    }
+    return plan;
+  }
+
+  function valuesFrom(payload) {
+    var p = payload;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (x) { return []; } }
+    var v = p && (p.values || (p.valueRange && p.valueRange.values));
+    return Array.isArray(v) ? v : [];
+  }
+
+  /** Read the Customers and Payments tabs and plan what to add. A missing tab counts as empty. */
+  function pullConnector(db, spreadsheetId) {
+    return connector().then(function (mcp) {
+      var id = sheetIdFrom(spreadsheetId);
+      if (!mcp || !id) return { customers: [], payments: [], skipped: 0 };
+      function read(tab) {
+        return mcp.callTool(SERVER, 'get_values', { spreadsheetId: id, range: quoteSheet(tab) + '!A1:Z5000' }, { cache: false })
+          .then(function (r) { return valuesFrom(r && r.payload); }, function (e) {
+            if (e && e.code === 'tool_error') return []; // tab not there yet
+            throw friendly(e);
+          });
+      }
+      return read('Customers').then(function (c) {
+        return read('Payments').then(function (p) { return planImport(db, { Customers: c, Payments: p }); });
+      });
+    });
+  }
+
   /** Sync using whichever link is set: the connector (sheet link) first, else the Apps Script URL. */
   function syncAny(db) {
     var s = db.settings;
@@ -2086,7 +2238,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
 
   function linked(s) { return !!(sheetIdFrom(s.sheetId) || validUrl(s.sheetsUrl)); }
 
-  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows };
+  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows, planImport: planImport, pullConnector: pullConnector, dateCandidates: dateCandidates };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CRM = root.CRM || {};
   root.CRM.sheets = api;
@@ -3847,10 +3999,11 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
       '<div class="row-gap"><button class="btn" data-action="lock">' + icon('lock') + 'Lock now</button><button class="btn" data-action="change-passcode">Change passcode</button><button class="btn" data-action="privacy">' + icon('eyeoff') + 'Hide amounts on screen</button></div></section>';
 
     html += '<section class="card" id="set-sheets"><div class="card-head"><h2>' + icon('sheet') + ' Google Sheets</h2>' + (sheetsLinked ? badge('Linked', 'good') : badge('Not linked')) + '</div>' +
-      '<p>Send customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups to your own Google Sheet, one tab each. Only your Google account receives the data.</p>' +
+      '<p>Two-way sync with your own Google Sheet. The app writes customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups, one tab each. New rows you type into the <b>Customers</b> or <b>Payments</b> tab are filled into the app automatically. Only your Google account receives the data.</p>' +
       '<ol class="steps"><li>Open <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> to create a blank Google Sheet, and copy its link from the address bar.</li>' +
       '<li>Paste the link below and click <b>Connect &amp; sync</b>.</li>' +
-      '<li>When Claude asks, allow <b>Google Sheets</b> for this app. If Google Sheets is not connected yet, add it in claude.ai → Settings → Connectors.</li></ol>' +
+      '<li>When Claude asks, allow <b>Google Sheets</b> for this app. If Google Sheets is not connected yet, add it in claude.ai → Settings → Connectors.</li>' +
+      '<li>To add data from the sheet, type a new row at the bottom of <b>Payments</b> (Date, Customer, Amount, and optionally Invoice, Mode, Reference) or <b>Customers</b> (Name, Phone, City…). It comes into the app on the next sync: on unlock, every 5 minutes with auto-sync on, or when you click Connect &amp; sync.</li></ol>' +
       '<form id="sheets-form" class="form-grid">' +
       F({ name: 'sheetId', label: 'Google Sheet link', placeholder: 'https://docs.google.com/spreadsheets/d/…/edit', full: true }, sheetUrl) +
       F({ name: 'sheetsAuto', label: 'Sync automatically after changes (every 30 seconds at most)', type: 'checkbox', full: true }, s.sheetsAuto) +
@@ -4020,6 +4173,8 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     doc.body.classList.remove('locked');
     lastActive = Date.now();
     render();
+    var st = S.settings();
+    if (st.sheetsAuto && SH.sheetIdFrom(st.sheetId)) setTimeout(function () { runSync(true); }, 2500);
   }
 
   function lock() {
@@ -4063,20 +4218,50 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     if (syncing || !S.ready()) return Promise.resolve();
     syncing = true;
     setSyncStatus('Syncing to Google Sheets…', 'busy');
-    return SH.syncAny(S.snapshot()).then(function (out) {
+    var link = S.settings().sheetId;
+    var pull = SH.sheetIdFrom(link) ? SH.pullConnector(S.snapshot(), link) : Promise.resolve(null);
+    return pull.then(function (plan) {
+      var added = applyImport(plan);
+      return SH.syncAny(S.snapshot()).then(function (out) { out.added = added; return out; });
+    }).then(function (out) {
       syncing = false;
       var now = new Date().toISOString();
       // write lastSync without triggering another sync
       S.settings().lastSync = now;
       clearTimeout(saveTimer); saveTimer = setTimeout(flush, 150);
       setSyncStatus('Synced ' + new Date(now).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), 'ok');
-      if (!quiet) ui.toast(out.opaque ? 'Sent to Google Sheets' : 'Google Sheets updated: ' + Object.keys(out.counts || {}).length + ' tabs', 'good');
+      var a = out.added;
+      if (a && (a.customers || a.payments)) {
+        ui.toast('From your Google Sheet: ' + [a.customers ? a.customers + ' new customer' + (a.customers > 1 ? 's' : '') : '', a.payments ? a.payments + ' new payment' + (a.payments > 1 ? 's' : '') : ''].filter(Boolean).join(' and ') + ' added' + (a.skipped ? '. ' + a.skipped + ' incomplete row' + (a.skipped > 1 ? 's' : '') + ' skipped' : ''), 'good');
+        render();
+      } else if (!quiet) ui.toast(out.opaque ? 'Sent to Google Sheets' : 'Google Sheets updated: ' + Object.keys(out.counts || {}).length + ' tabs' + (a && a.skipped ? '. ' + a.skipped + ' incomplete payment row' + (a.skipped > 1 ? 's' : '') + ' skipped (needs date, customer and amount)' : ''), 'good');
     }, function (e) {
       syncing = false;
       setSyncStatus('Sync failed', 'bad');
       if (!quiet) ui.toast(e.message, 'bad');
     });
   }
+
+  /** Add the new rows found in the sheet. Returns counts. */
+  function applyImport(plan) {
+    var res = { customers: 0, payments: 0, skipped: plan ? plan.skipped : 0 };
+    if (!plan || !S.ready()) return res;
+    if (plan.customers.length) { S.bulkInsert('customers', plan.customers); res.customers = plan.customers.length; }
+    if (plan.payments.length) {
+      var nos = S.list('payments').map(function (x) { return x.receiptNo; }).filter(Boolean);
+      var prefix = S.settings().receiptPrefix || 'RCPT-';
+      plan.payments.forEach(function (p) { p.receiptNo = U.nextInvoiceNumber(nos, prefix); nos.push(p.receiptNo); });
+      S.bulkInsert('payments', plan.payments);
+      res.payments = plan.payments.length;
+    }
+    return res;
+  }
+  // With auto-sync on, pick up rows typed into the sheet every few minutes.
+  setInterval(function () {
+    if (!S.ready() || doc.hidden) return;
+    var s = S.settings();
+    if (s.sheetsAuto && SH.sheetIdFrom(s.sheetId)) runSync(true);
+  }, 5 * 60 * 1000);
 
   /* ---------- router ---------- */
   var ROUTES = [

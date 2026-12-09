@@ -108,3 +108,42 @@ test('syncConnector still writes when the spreadsheet reply has an unexpected sh
   assert.equal(calls.filter((t) => t === 'update_values').length, 8);
   delete globalThis.claude;
 });
+
+test('planImport adds rows typed into the sheet and ignores rows the app wrote', () => {
+  const tables = SH.buildTables(db, '2026-11-20');
+  const sheet = {
+    Customers: tables.Customers.concat([['Meena Patel', '', '+91 98250 11111', '', 'Surat'], ['rahul', '', '', '', '']]),
+    Payments: tables.Payments.concat([
+      ['05/11/2026', 'Rahul (Sharma Traders)', 'INV-0001', '1,500', 'gpay', 'UTR9', ''],
+      ['06/11/2026', 'Meena Patel', '', '₹2000', 'Cash', '', 'advance'],
+      ['07/11/2026', 'New Party', '', 800, '', '', ''],
+      ['', 'Missing date', '', 100, '', '', ''],
+      ['', '', '', '', '', '', ''],
+    ]),
+  };
+  const plan = SH.planImport(db, sheet, '2026-11-20T10:00:00Z');
+  assert.deepEqual(plan.customers.map((c) => c.name), ['Meena Patel', 'New Party']);
+  assert.equal(plan.payments.length, 3);
+  const [p1, p2, p3] = plan.payments;
+  assert.deepEqual([p1.date, p1.customerId, p1.invoiceId, p1.amount, p1.mode, p1.reference], ['2026-11-05', 'c1', 'i1', 1500, 'UPI', 'UTR9']);
+  assert.equal(p2.customerId, plan.customers[0].id);
+  assert.equal(p2.amount, 2000);
+  assert.equal(p2.mode, 'Cash');
+  assert.equal(p3.customerId, plan.customers[1].id);
+  assert.equal(plan.skipped, 1);
+});
+
+test('planImport does not duplicate a payment when the sheet shows the date month-first', () => {
+  const sheet = { Payments: [['Date', 'Customer', 'Invoice', 'Amount', 'Mode', 'Reference', 'Note'], ['11/3/2026', 'Rahul (Sharma Traders)', 'INV-0001', '500', 'UPI', 'UTR1', '']] };
+  const plan = SH.planImport(db, sheet);
+  assert.equal(plan.payments.length, 0);
+  assert.equal(plan.customers.length, 0);
+});
+
+test('planImport twice in a row adds nothing the second time', () => {
+  const sheet = { Payments: [['Date', 'Customer', 'Amount'], ['2026-11-09', 'Rahul', '700']] };
+  const first = SH.planImport(db, sheet);
+  assert.equal(first.payments.length, 1);
+  const db2 = Object.assign({}, db, { payments: db.payments.concat(first.payments) });
+  assert.equal(SH.planImport(db2, sheet).payments.length, 0);
+});

@@ -877,10 +877,11 @@
       '<div class="row-gap"><button class="btn" data-action="lock">' + icon('lock') + 'Lock now</button><button class="btn" data-action="change-passcode">Change passcode</button><button class="btn" data-action="privacy">' + icon('eyeoff') + 'Hide amounts on screen</button></div></section>';
 
     html += '<section class="card" id="set-sheets"><div class="card-head"><h2>' + icon('sheet') + ' Google Sheets</h2>' + (sheetsLinked ? badge('Linked', 'good') : badge('Not linked')) + '</div>' +
-      '<p>Send customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups to your own Google Sheet, one tab each. Only your Google account receives the data.</p>' +
+      '<p>Two-way sync with your own Google Sheet. The app writes customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups, one tab each. New rows you type into the <b>Customers</b> or <b>Payments</b> tab are filled into the app automatically. Only your Google account receives the data.</p>' +
       '<ol class="steps"><li>Open <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> to create a blank Google Sheet, and copy its link from the address bar.</li>' +
       '<li>Paste the link below and click <b>Connect &amp; sync</b>.</li>' +
-      '<li>When Claude asks, allow <b>Google Sheets</b> for this app. If Google Sheets is not connected yet, add it in claude.ai → Settings → Connectors.</li></ol>' +
+      '<li>When Claude asks, allow <b>Google Sheets</b> for this app. If Google Sheets is not connected yet, add it in claude.ai → Settings → Connectors.</li>' +
+      '<li>To add data from the sheet, type a new row at the bottom of <b>Payments</b> (Date, Customer, Amount, and optionally Invoice, Mode, Reference) or <b>Customers</b> (Name, Phone, City…). It comes into the app on the next sync: on unlock, every 5 minutes with auto-sync on, or when you click Connect &amp; sync.</li></ol>' +
       '<form id="sheets-form" class="form-grid">' +
       F({ name: 'sheetId', label: 'Google Sheet link', placeholder: 'https://docs.google.com/spreadsheets/d/…/edit', full: true }, sheetUrl) +
       F({ name: 'sheetsAuto', label: 'Sync automatically after changes (every 30 seconds at most)', type: 'checkbox', full: true }, s.sheetsAuto) +
