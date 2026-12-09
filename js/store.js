@@ -52,6 +52,7 @@
     lostDays: 180,
     autoLockMin: 5,
     sheetsUrl: '',
+    sheetId: '',
     sheetsToken: '',
     sheetsAuto: false,
     lastSync: '',

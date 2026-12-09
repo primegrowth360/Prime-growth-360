@@ -29,12 +29,16 @@ Premium UI: light and dark themes, Outfit and Inter type, 3D tilt cards, a 3D pa
 
 ## Google Sheets sync
 
-1. Create a new Google Sheet → **Extensions → Apps Script**.
-2. In the app go to **Settings → Google Sheets** and copy the script shown there (it already contains your private token). A reference copy is in `integrations/google-sheets/Code.gs`; paste your token into it.
-3. **Deploy → New deployment → Web app**, execute as *Me*, access *Anyone*. Copy the `/exec` URL.
-4. Paste the URL in Settings, click **Sync now**, and optionally turn on auto-sync.
+**Inside Claude (recommended):**
+1. Create a blank sheet at [sheets.new](https://sheets.new) and copy its link.
+2. In the app go to **Settings → Google Sheets**, paste the link and click **Connect & sync**.
+3. Allow **Google Sheets** for the app when Claude asks. If it is not connected yet, add it in claude.ai → Settings → Connectors.
 
-The sheet gets tabs for Customers, Payments, Invoices, Daily Sales, Onboarding, Deals, Tasks and a Sync log. Only requests carrying your token are written. Sync from the artifact viewer may be blocked by its sandbox; it works from `index.html` or a hosted copy.
+The app writes through your own Google Sheets connector, so no token or script is needed.
+
+**Outside Claude (index.html or a hosted copy):** use the Apps Script way in the same Settings card. A reference copy of the script is in `integrations/google-sheets/Code.gs`.
+
+Either way the sheet gets tabs for Customers, Payments, Invoices, Daily Sales, Onboarding, Deals, Tasks and a Sync summary, with a bold header row. Turn on auto-sync to update it after changes, at most every 30 seconds.
 
 ## How to use
 

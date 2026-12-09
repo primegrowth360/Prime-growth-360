@@ -44,3 +44,56 @@ test('validUrl accepts only Apps Script web app URLs', () => {
 test('sync refuses without a valid URL', async () => {
   await assert.rejects(SH.sync(db), /web app URL/);
 });
+
+test('sheetIdFrom accepts a sheet link or a bare id and rejects anything else', () => {
+  const id = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abc';
+  assert.equal(SH.sheetIdFrom('https://docs.google.com/spreadsheets/d/' + id + '/edit#gid=0'), id);
+  assert.equal(SH.sheetIdFrom('  ' + id + ' '), id);
+  assert.equal(SH.sheetIdFrom('https://example.com/spreadsheets/x'), '');
+  assert.equal(SH.sheetIdFrom(''), '');
+});
+
+test('cleanRows pads to the header and keeps only plain cell values', () => {
+  const out = SH.cleanRows([['A', 'B', 'C'], [1, null], [NaN, true, { x: 1 }]]);
+  assert.deepEqual(out, [['A', 'B', 'C'], [1, '', ''], ['', true, '[object Object]']]);
+});
+
+test('syncConnector adds missing tabs, clears and writes every table through the connector', async () => {
+  const calls = [];
+  let tabs = { Sheet1: 0, Customers: 7 };
+  const mcp = {
+    callTool(server, tool, input) {
+      calls.push({ server, tool, input });
+      if (tool === 'get_spreadsheet') return Promise.resolve({ payload: { sheets: Object.keys(tabs).map((t, i) => ({ properties: { title: t, sheetId: tabs[t] || 100 + i } })) } });
+      if (tool === 'update_spreadsheet') {
+        input.requests.forEach((r) => { if (r.addSheet) tabs[r.addSheet.properties.title] = 200 + Object.keys(tabs).length; });
+        return Promise.resolve({ payload: {} });
+      }
+      return Promise.resolve({ payload: {} });
+    },
+  };
+  globalThis.claude = { use: (name) => Promise.resolve(name === 'mcp' ? mcp : null) };
+  const id = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789';
+  const out = await SH.syncConnector(db, 'https://docs.google.com/spreadsheets/d/' + id + '/edit');
+  assert.equal(out.ok, true);
+  assert.ok(calls.every((c) => c.server === 'Google Sheets' && c.input.spreadsheetId === id));
+  const add = calls.find((c) => c.tool === 'update_spreadsheet' && c.input.requests[0].addSheet);
+  const added = add.input.requests.map((r) => r.addSheet.properties.title);
+  assert.ok(!added.includes('Customers') && added.includes('Payments') && added.includes('Sync'));
+  const writes = calls.filter((c) => c.tool === 'update_values');
+  assert.equal(writes.length, 8);
+  const pay = writes.find((w) => w.input.range === "'Payments'!A1");
+  assert.equal(pay.input.values[1][3], 500);
+  assert.equal(calls.filter((c) => c.tool === 'batch_clear_values')[0].input.ranges.length, 8);
+  assert.ok(calls.find((c) => c.tool === 'update_values' && c.input.range === "'Daily Sales'!A1"));
+  delete globalThis.claude;
+});
+
+test('syncConnector explains connector errors in plain words', async () => {
+  // connector() memoises the namespace; a fresh copy of the module gives a fresh state
+  delete require.cache[require.resolve('../js/sheets.js')];
+  globalThis.claude = { use: () => Promise.resolve({ callTool: () => Promise.reject({ code: 'server_not_connected', message: 'x' }) }) };
+  const fresh = require('../js/sheets.js');
+  await assert.rejects(fresh.syncConnector(db, '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'), /Settings → Connectors/);
+  delete globalThis.claude;
+});

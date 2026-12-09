@@ -127,7 +127,119 @@
     });
   }
 
-  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync };
+  /* ---------- Direct connection through the viewer's Google Sheets connector (inside claude.ai) ---------- */
+  var SERVER = 'Google Sheets';
+  var TOOLS = ['get_spreadsheet', 'update_spreadsheet', 'batch_clear_values', 'update_values'];
+  var mcpReady = null;
+  function connector() {
+    if (!mcpReady) mcpReady = (root.claude && typeof root.claude.use === 'function') ? root.claude.use('mcp').catch(function () { return null; }) : Promise.resolve(null);
+    return mcpReady;
+  }
+
+  /** Accepts a full Google Sheet link or a bare spreadsheet ID. Returns the ID or ''. */
+  function sheetIdFrom(input) {
+    var t = String(input || '').trim();
+    var m = /\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/.exec(t);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{25,}$/.test(t) ? t : '';
+  }
+
+  function quoteSheet(name) { return "'" + String(name).replace(/'/g, "''") + "'"; }
+
+  /** Rows padded to the header width with only string, number or boolean cells. */
+  function cleanRows(rows) {
+    var width = rows.length ? rows[0].length : 0;
+    return rows.map(function (r) {
+      var out = [];
+      for (var i = 0; i < width; i++) {
+        var v = r[i];
+        out.push(typeof v === 'number' ? (isFinite(v) ? v : '') : typeof v === 'boolean' ? v : v == null ? '' : String(v));
+      }
+      return out;
+    });
+  }
+
+  function friendly(e) {
+    var code = e && e.code;
+    var msg = {
+      server_not_connected: 'Google Sheets is not connected. Add it in claude.ai → Settings → Connectors, then try again.',
+      needs_reauth: 'Your Google Sheets connection expired. Reconnect it in claude.ai → Settings → Connectors.',
+      selection_required: 'Choose which Google Sheets connection to use in the prompt Claude shows, then try again.',
+      not_in_manifest: 'Google Sheets is turned off for this app. Allow it from the app’s permissions menu, then try again.',
+      consent_required: 'Allow Google Sheets for this app when asked, then try again.',
+      approval_required: 'Approve the Google Sheets request when asked, then try again.',
+      blocked_by_policy: 'Your organisation does not allow Google Sheets here.',
+      rate_limited: 'Google is busy. Wait a minute and try again.',
+      server_unavailable: 'Google Sheets did not answer. Try again in a minute.',
+      tool_error: 'Google could not update that sheet. Check the link, and that your Google account can edit the sheet.',
+    }[code];
+    var err = new Error(msg || ('Google Sheets sync failed' + (e && e.message ? ': ' + e.message : '.')));
+    err.code = code;
+    return err;
+  }
+
+  function titlesFrom(payload) {
+    var p = payload;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (x) { return null; } }
+    var sheets = p && (p.sheets || (p.spreadsheet && p.spreadsheet.sheets));
+    if (!Array.isArray(sheets)) return null;
+    var map = {};
+    sheets.forEach(function (sh) { var pr = sh && sh.properties; if (pr && pr.title != null) map[pr.title] = pr.sheetId; });
+    return map;
+  }
+
+  /** Write every table into the spreadsheet through the connector. Resolves { ok, counts }. */
+  function syncConnector(db, spreadsheetId) {
+    return connector().then(function (mcp) {
+      if (!mcp) throw new Error('The Google Sheets connection works inside Claude. Open this app at claude.ai, or use the Apps Script way below.');
+      var id = sheetIdFrom(spreadsheetId);
+      if (!id) throw new Error('Paste the link of your Google Sheet first.');
+      function call(tool, input) { return mcp.callTool(SERVER, tool, input, { cache: false }).then(function (r) { return r && r.payload; }); }
+      var tables = buildTables(db);
+      var names = Object.keys(tables);
+      var counts = {};
+      names.forEach(function (n) { counts[n] = tables[n].length - 1; });
+      tables.Sync = [['Business', db.settings.businessName || ''], ['Last sync', new Date().toLocaleString('en-IN')], ['Rows', names.map(function (n) { return n + ': ' + counts[n]; }).join(', ')]];
+      names.push('Sync');
+      var fields = ['sheets.properties.title', 'sheets.properties.sheetId'];
+
+      return call('get_spreadsheet', { spreadsheetId: id, fields: fields }).then(function (payload) {
+        var have = titlesFrom(payload) || {};
+        var missing = names.filter(function (n) { return !(n in have); });
+        if (!missing.length) return have;
+        return call('update_spreadsheet', { spreadsheetId: id, requests: missing.map(function (n) { return { addSheet: { properties: { title: n } } }; }) })
+          .then(function () { return call('get_spreadsheet', { spreadsheetId: id, fields: fields }); })
+          .then(function (p2) { return titlesFrom(p2) || have; });
+      }).then(function (ids) {
+        return call('batch_clear_values', { spreadsheetId: id, ranges: names.map(quoteSheet) }).then(function () {
+          // one tab at a time keeps each request small
+          return names.reduce(function (chain, n) {
+            return chain.then(function () { return call('update_values', { spreadsheetId: id, range: quoteSheet(n) + '!A1', values: cleanRows(tables[n]) }); });
+          }, Promise.resolve());
+        }).then(function () {
+          // Bold green header row and frozen first row. Cosmetic, so failures are ignored.
+          var reqs = [];
+          names.forEach(function (n) {
+            if (n === 'Sync' || ids[n] == null) return;
+            reqs.push({ repeatCell: { range: { sheetId: ids[n], startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, foregroundColorStyle: { rgbColor: { red: 1, green: 1, blue: 1 } } }, backgroundColorStyle: { rgbColor: { red: 0.043, green: 0.18, blue: 0.133 } } } }, fields: 'userEnteredFormat(textFormat,backgroundColorStyle)' } });
+            reqs.push({ updateSheetProperties: { properties: { sheetId: ids[n], gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } });
+          });
+          return reqs.length ? call('update_spreadsheet', { spreadsheetId: id, requests: reqs }).catch(function () {}) : null;
+        });
+      }).then(function () { return { ok: true, counts: counts, via: 'connector' }; }, function (e) { throw friendly(e); });
+    });
+  }
+
+  /** Sync using whichever link is set: the connector (sheet link) first, else the Apps Script URL. */
+  function syncAny(db) {
+    var s = db.settings;
+    if (sheetIdFrom(s.sheetId)) return syncConnector(db, s.sheetId);
+    return sync(db);
+  }
+
+  function linked(s) { return !!(sheetIdFrom(s.sheetId) || validUrl(s.sheetsUrl)); }
+
+  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CRM = root.CRM || {};
   root.CRM.sheets = api;

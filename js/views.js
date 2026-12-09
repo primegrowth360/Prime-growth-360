@@ -837,7 +837,8 @@
     var s = S.settings();
     var F = ui.fieldHtml;
     var industries = Object.keys(S.INDUSTRY_PRESETS);
-    var sheetsLinked = root.CRM.sheets.validUrl(s.sheetsUrl);
+    var sheetsLinked = root.CRM.sheets.linked(s);
+    var sheetUrl = s.sheetId ? 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(s.sheetId) + '/edit' : '';
     var theme = root.CRM.app.theme();
     var html = ui.pageHeader('Settings', 'Business profile, stages, security, Google Sheets and backups');
     html += '<nav class="settings-nav">' + [['biz', 'Business'], ['stages', 'Stages'], ['security', 'Security'], ['sheets', 'Google Sheets'], ['data', 'Data & backup']].map(function (x) { return '<a href="#/settings" data-action="jump" data-to="set-' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</nav>';
@@ -876,14 +877,22 @@
       '<div class="row-gap"><button class="btn" data-action="lock">' + icon('lock') + 'Lock now</button><button class="btn" data-action="change-passcode">Change passcode</button><button class="btn" data-action="privacy">' + icon('eyeoff') + 'Hide amounts on screen</button></div></section>';
 
     html += '<section class="card" id="set-sheets"><div class="card-head"><h2>' + icon('sheet') + ' Google Sheets</h2>' + (sheetsLinked ? badge('Linked', 'good') : badge('Not linked')) + '</div>' +
-      '<p>Send customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups to your own Google Sheet, one tab each. Data goes only to your Google account, protected by a private token.</p>' +
-      '<ol class="steps"><li>Create a new Google Sheet. Open <b>Extensions → Apps Script</b>.</li><li>Delete what is there, paste the script below and click <b>Save</b>.</li><li>Click <b>Deploy → New deployment → Web app</b>. Set <i>Execute as</i> Me and <i>Who has access</i> Anyone. Click <b>Deploy</b> and allow access.</li><li>Copy the <b>Web app URL</b> into the box below and click <b>Sync now</b>.</li></ol>' +
-      '<div class="field full"><label for="sheets-script">Apps Script (contains your private token)</label><textarea id="sheets-script" rows="7" readonly spellcheck="false">' + esc(root.CRM.sheets.appsScript(s.sheetsToken)) + '</textarea>' +
-      '<div class="row-gap"><button class="btn btn-sm" data-action="copy-script">Copy script</button><button class="btn btn-sm" data-action="new-token">New token</button></div></div>' +
+      '<p>Send customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups to your own Google Sheet, one tab each. Only your Google account receives the data.</p>' +
+      '<ol class="steps"><li>Open <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> to create a blank Google Sheet, and copy its link from the address bar.</li>' +
+      '<li>Paste the link below and click <b>Connect &amp; sync</b>.</li>' +
+      '<li>When Claude asks, allow <b>Google Sheets</b> for this app. If Google Sheets is not connected yet, add it in claude.ai → Settings → Connectors.</li></ol>' +
       '<form id="sheets-form" class="form-grid">' +
-      F({ name: 'sheetsUrl', label: 'Web app URL', placeholder: 'https://script.google.com/macros/s/…/exec', full: true }, s.sheetsUrl) +
+      F({ name: 'sheetId', label: 'Google Sheet link', placeholder: 'https://docs.google.com/spreadsheets/d/…/edit', full: true }, sheetUrl) +
       F({ name: 'sheetsAuto', label: 'Sync automatically after changes (every 30 seconds at most)', type: 'checkbox', full: true }, s.sheetsAuto) +
-      '<div class="form-actions full"><span class="muted" id="sync-status">' + (s.lastSync ? 'Last sync ' + esc(new Date(s.lastSync).toLocaleString('en-IN')) : 'Never synced') + '</span><span class="spacer"></span><button type="submit" class="btn">Save link</button><button type="button" class="btn btn-primary" data-action="sync-now">' + icon('cloud') + 'Sync now</button></div></form>' +
+      '<div class="form-actions full"><span class="muted" id="sync-status">' + (s.lastSync ? 'Last sync ' + esc(new Date(s.lastSync).toLocaleString('en-IN')) : 'Never synced') + '</span><span class="spacer"></span>' +
+      (sheetUrl ? '<a class="btn" href="' + esc(sheetUrl) + '" target="_blank" rel="noopener">Open sheet</a>' : '') +
+      '<button type="submit" class="btn">Save</button><button type="submit" class="btn btn-primary" data-sync="1">' + icon('cloud') + 'Connect &amp; sync</button></div>' +
+      '<details class="full alt-sync"' + (s.sheetsUrl && !s.sheetId ? ' open' : '') + '><summary>Using the app file outside Claude? Connect with Apps Script instead</summary>' +
+      '<ol class="steps"><li>In your Google Sheet open <b>Extensions → Apps Script</b>.</li><li>Delete what is there, paste the script below and click <b>Save</b>.</li><li>Click <b>Deploy → New deployment → Web app</b>. Set <i>Execute as</i> Me and <i>Who has access</i> Anyone. Click <b>Deploy</b> and allow access.</li><li>Paste the <b>Web app URL</b> below, leave the sheet link above empty, and click <b>Connect &amp; sync</b>.</li></ol>' +
+      '<div class="field full"><label for="sheets-script">Apps Script (contains your private token)</label><textarea id="sheets-script" rows="7" readonly spellcheck="false">' + esc(root.CRM.sheets.appsScript(s.sheetsToken)) + '</textarea>' +
+      '<div class="row-gap"><button type="button" class="btn btn-sm" data-action="copy-script">Copy script</button><button type="button" class="btn btn-sm" data-action="new-token">New token</button></div></div>' +
+      F({ name: 'sheetsUrl', label: 'Web app URL', placeholder: 'https://script.google.com/macros/s/…/exec', full: true }, s.sheetsUrl) +
+      '</details></form>' +
       '<p class="muted small">No Google account? Use <b>Export</b> on Payments, Sales, Invoices or Customers and open the CSV in Google Sheets or Excel.</p></section>';
 
     html += '<section class="card" id="set-data"><h2>Data & backup</h2><p class="muted">Backups are encrypted with your current passcode. Restore them on any device with the same passcode.</p>' +

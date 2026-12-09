@@ -721,6 +721,9 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
   .receipt-amount b { color: #000; }
   .privacy .m, .privacy .receipt-amount b { filter: none; }
 }
+.alt-sync { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--panel); }
+.alt-sync summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.alt-sync[open] summary { margin-bottom: 6px; }
 
 </style>
 </head>
@@ -1350,6 +1353,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     lostDays: 180,
     autoLockMin: 5,
     sheetsUrl: '',
+    sheetId: '',
     sheetsToken: '',
     sheetsAuto: false,
     lastSync: '',
@@ -1964,7 +1968,119 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     });
   }
 
-  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync };
+  /* ---------- Direct connection through the viewer's Google Sheets connector (inside claude.ai) ---------- */
+  var SERVER = 'Google Sheets';
+  var TOOLS = ['get_spreadsheet', 'update_spreadsheet', 'batch_clear_values', 'update_values'];
+  var mcpReady = null;
+  function connector() {
+    if (!mcpReady) mcpReady = (root.claude && typeof root.claude.use === 'function') ? root.claude.use('mcp').catch(function () { return null; }) : Promise.resolve(null);
+    return mcpReady;
+  }
+
+  /** Accepts a full Google Sheet link or a bare spreadsheet ID. Returns the ID or ''. */
+  function sheetIdFrom(input) {
+    var t = String(input || '').trim();
+    var m = /\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/.exec(t);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{25,}$/.test(t) ? t : '';
+  }
+
+  function quoteSheet(name) { return "'" + String(name).replace(/'/g, "''") + "'"; }
+
+  /** Rows padded to the header width with only string, number or boolean cells. */
+  function cleanRows(rows) {
+    var width = rows.length ? rows[0].length : 0;
+    return rows.map(function (r) {
+      var out = [];
+      for (var i = 0; i < width; i++) {
+        var v = r[i];
+        out.push(typeof v === 'number' ? (isFinite(v) ? v : '') : typeof v === 'boolean' ? v : v == null ? '' : String(v));
+      }
+      return out;
+    });
+  }
+
+  function friendly(e) {
+    var code = e && e.code;
+    var msg = {
+      server_not_connected: 'Google Sheets is not connected. Add it in claude.ai → Settings → Connectors, then try again.',
+      needs_reauth: 'Your Google Sheets connection expired. Reconnect it in claude.ai → Settings → Connectors.',
+      selection_required: 'Choose which Google Sheets connection to use in the prompt Claude shows, then try again.',
+      not_in_manifest: 'Google Sheets is turned off for this app. Allow it from the app’s permissions menu, then try again.',
+      consent_required: 'Allow Google Sheets for this app when asked, then try again.',
+      approval_required: 'Approve the Google Sheets request when asked, then try again.',
+      blocked_by_policy: 'Your organisation does not allow Google Sheets here.',
+      rate_limited: 'Google is busy. Wait a minute and try again.',
+      server_unavailable: 'Google Sheets did not answer. Try again in a minute.',
+      tool_error: 'Google could not update that sheet. Check the link, and that your Google account can edit the sheet.',
+    }[code];
+    var err = new Error(msg || ('Google Sheets sync failed' + (e && e.message ? ': ' + e.message : '.')));
+    err.code = code;
+    return err;
+  }
+
+  function titlesFrom(payload) {
+    var p = payload;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (x) { return null; } }
+    var sheets = p && (p.sheets || (p.spreadsheet && p.spreadsheet.sheets));
+    if (!Array.isArray(sheets)) return null;
+    var map = {};
+    sheets.forEach(function (sh) { var pr = sh && sh.properties; if (pr && pr.title != null) map[pr.title] = pr.sheetId; });
+    return map;
+  }
+
+  /** Write every table into the spreadsheet through the connector. Resolves { ok, counts }. */
+  function syncConnector(db, spreadsheetId) {
+    return connector().then(function (mcp) {
+      if (!mcp) throw new Error('The Google Sheets connection works inside Claude. Open this app at claude.ai, or use the Apps Script way below.');
+      var id = sheetIdFrom(spreadsheetId);
+      if (!id) throw new Error('Paste the link of your Google Sheet first.');
+      function call(tool, input) { return mcp.callTool(SERVER, tool, input, { cache: false }).then(function (r) { return r && r.payload; }); }
+      var tables = buildTables(db);
+      var names = Object.keys(tables);
+      var counts = {};
+      names.forEach(function (n) { counts[n] = tables[n].length - 1; });
+      tables.Sync = [['Business', db.settings.businessName || ''], ['Last sync', new Date().toLocaleString('en-IN')], ['Rows', names.map(function (n) { return n + ': ' + counts[n]; }).join(', ')]];
+      names.push('Sync');
+      var fields = ['sheets.properties.title', 'sheets.properties.sheetId'];
+
+      return call('get_spreadsheet', { spreadsheetId: id, fields: fields }).then(function (payload) {
+        var have = titlesFrom(payload) || {};
+        var missing = names.filter(function (n) { return !(n in have); });
+        if (!missing.length) return have;
+        return call('update_spreadsheet', { spreadsheetId: id, requests: missing.map(function (n) { return { addSheet: { properties: { title: n } } }; }) })
+          .then(function () { return call('get_spreadsheet', { spreadsheetId: id, fields: fields }); })
+          .then(function (p2) { return titlesFrom(p2) || have; });
+      }).then(function (ids) {
+        return call('batch_clear_values', { spreadsheetId: id, ranges: names.map(quoteSheet) }).then(function () {
+          // one tab at a time keeps each request small
+          return names.reduce(function (chain, n) {
+            return chain.then(function () { return call('update_values', { spreadsheetId: id, range: quoteSheet(n) + '!A1', values: cleanRows(tables[n]) }); });
+          }, Promise.resolve());
+        }).then(function () {
+          // Bold green header row and frozen first row. Cosmetic, so failures are ignored.
+          var reqs = [];
+          names.forEach(function (n) {
+            if (n === 'Sync' || ids[n] == null) return;
+            reqs.push({ repeatCell: { range: { sheetId: ids[n], startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, foregroundColorStyle: { rgbColor: { red: 1, green: 1, blue: 1 } } }, backgroundColorStyle: { rgbColor: { red: 0.043, green: 0.18, blue: 0.133 } } } }, fields: 'userEnteredFormat(textFormat,backgroundColorStyle)' } });
+            reqs.push({ updateSheetProperties: { properties: { sheetId: ids[n], gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } });
+          });
+          return reqs.length ? call('update_spreadsheet', { spreadsheetId: id, requests: reqs }).catch(function () {}) : null;
+        });
+      }).then(function () { return { ok: true, counts: counts, via: 'connector' }; }, function (e) { throw friendly(e); });
+    });
+  }
+
+  /** Sync using whichever link is set: the connector (sheet link) first, else the Apps Script URL. */
+  function syncAny(db) {
+    var s = db.settings;
+    if (sheetIdFrom(s.sheetId)) return syncConnector(db, s.sheetId);
+    return sync(db);
+  }
+
+  function linked(s) { return !!(sheetIdFrom(s.sheetId) || validUrl(s.sheetsUrl)); }
+
+  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CRM = root.CRM || {};
   root.CRM.sheets = api;
@@ -3685,7 +3801,8 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     var s = S.settings();
     var F = ui.fieldHtml;
     var industries = Object.keys(S.INDUSTRY_PRESETS);
-    var sheetsLinked = root.CRM.sheets.validUrl(s.sheetsUrl);
+    var sheetsLinked = root.CRM.sheets.linked(s);
+    var sheetUrl = s.sheetId ? 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(s.sheetId) + '/edit' : '';
     var theme = root.CRM.app.theme();
     var html = ui.pageHeader('Settings', 'Business profile, stages, security, Google Sheets and backups');
     html += '<nav class="settings-nav">' + [['biz', 'Business'], ['stages', 'Stages'], ['security', 'Security'], ['sheets', 'Google Sheets'], ['data', 'Data & backup']].map(function (x) { return '<a href="#/settings" data-action="jump" data-to="set-' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</nav>';
@@ -3724,14 +3841,22 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
       '<div class="row-gap"><button class="btn" data-action="lock">' + icon('lock') + 'Lock now</button><button class="btn" data-action="change-passcode">Change passcode</button><button class="btn" data-action="privacy">' + icon('eyeoff') + 'Hide amounts on screen</button></div></section>';
 
     html += '<section class="card" id="set-sheets"><div class="card-head"><h2>' + icon('sheet') + ' Google Sheets</h2>' + (sheetsLinked ? badge('Linked', 'good') : badge('Not linked')) + '</div>' +
-      '<p>Send customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups to your own Google Sheet, one tab each. Data goes only to your Google account, protected by a private token.</p>' +
-      '<ol class="steps"><li>Create a new Google Sheet. Open <b>Extensions → Apps Script</b>.</li><li>Delete what is there, paste the script below and click <b>Save</b>.</li><li>Click <b>Deploy → New deployment → Web app</b>. Set <i>Execute as</i> Me and <i>Who has access</i> Anyone. Click <b>Deploy</b> and allow access.</li><li>Copy the <b>Web app URL</b> into the box below and click <b>Sync now</b>.</li></ol>' +
-      '<div class="field full"><label for="sheets-script">Apps Script (contains your private token)</label><textarea id="sheets-script" rows="7" readonly spellcheck="false">' + esc(root.CRM.sheets.appsScript(s.sheetsToken)) + '</textarea>' +
-      '<div class="row-gap"><button class="btn btn-sm" data-action="copy-script">Copy script</button><button class="btn btn-sm" data-action="new-token">New token</button></div></div>' +
+      '<p>Send customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups to your own Google Sheet, one tab each. Only your Google account receives the data.</p>' +
+      '<ol class="steps"><li>Open <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> to create a blank Google Sheet, and copy its link from the address bar.</li>' +
+      '<li>Paste the link below and click <b>Connect &amp; sync</b>.</li>' +
+      '<li>When Claude asks, allow <b>Google Sheets</b> for this app. If Google Sheets is not connected yet, add it in claude.ai → Settings → Connectors.</li></ol>' +
       '<form id="sheets-form" class="form-grid">' +
-      F({ name: 'sheetsUrl', label: 'Web app URL', placeholder: 'https://script.google.com/macros/s/…/exec', full: true }, s.sheetsUrl) +
+      F({ name: 'sheetId', label: 'Google Sheet link', placeholder: 'https://docs.google.com/spreadsheets/d/…/edit', full: true }, sheetUrl) +
       F({ name: 'sheetsAuto', label: 'Sync automatically after changes (every 30 seconds at most)', type: 'checkbox', full: true }, s.sheetsAuto) +
-      '<div class="form-actions full"><span class="muted" id="sync-status">' + (s.lastSync ? 'Last sync ' + esc(new Date(s.lastSync).toLocaleString('en-IN')) : 'Never synced') + '</span><span class="spacer"></span><button type="submit" class="btn">Save link</button><button type="button" class="btn btn-primary" data-action="sync-now">' + icon('cloud') + 'Sync now</button></div></form>' +
+      '<div class="form-actions full"><span class="muted" id="sync-status">' + (s.lastSync ? 'Last sync ' + esc(new Date(s.lastSync).toLocaleString('en-IN')) : 'Never synced') + '</span><span class="spacer"></span>' +
+      (sheetUrl ? '<a class="btn" href="' + esc(sheetUrl) + '" target="_blank" rel="noopener">Open sheet</a>' : '') +
+      '<button type="submit" class="btn">Save</button><button type="submit" class="btn btn-primary" data-sync="1">' + icon('cloud') + 'Connect &amp; sync</button></div>' +
+      '<details class="full alt-sync"' + (s.sheetsUrl && !s.sheetId ? ' open' : '') + '><summary>Using the app file outside Claude? Connect with Apps Script instead</summary>' +
+      '<ol class="steps"><li>In your Google Sheet open <b>Extensions → Apps Script</b>.</li><li>Delete what is there, paste the script below and click <b>Save</b>.</li><li>Click <b>Deploy → New deployment → Web app</b>. Set <i>Execute as</i> Me and <i>Who has access</i> Anyone. Click <b>Deploy</b> and allow access.</li><li>Paste the <b>Web app URL</b> below, leave the sheet link above empty, and click <b>Connect &amp; sync</b>.</li></ol>' +
+      '<div class="field full"><label for="sheets-script">Apps Script (contains your private token)</label><textarea id="sheets-script" rows="7" readonly spellcheck="false">' + esc(root.CRM.sheets.appsScript(s.sheetsToken)) + '</textarea>' +
+      '<div class="row-gap"><button type="button" class="btn btn-sm" data-action="copy-script">Copy script</button><button type="button" class="btn btn-sm" data-action="new-token">New token</button></div></div>' +
+      F({ name: 'sheetsUrl', label: 'Web app URL', placeholder: 'https://script.google.com/macros/s/…/exec', full: true }, s.sheetsUrl) +
+      '</details></form>' +
       '<p class="muted small">No Google account? Use <b>Export</b> on Payments, Sales, Invoices or Customers and open the CSV in Google Sheets or Excel.</p></section>';
 
     html += '<section class="card" id="set-data"><h2>Data & backup</h2><p class="muted">Backups are encrypted with your current passcode. Restore them on any device with the same passcode.</p>' +
@@ -3918,7 +4043,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
   function scheduleSync() {
     if (!S.ready()) return;
     var s = S.settings();
-    if (!s.sheetsAuto || !SH.validUrl(s.sheetsUrl)) return;
+    if (!s.sheetsAuto || !SH.linked(s)) return;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(function () { runSync(true); }, 30000);
   }
@@ -3932,7 +4057,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     if (syncing || !S.ready()) return Promise.resolve();
     syncing = true;
     setSyncStatus('Syncing to Google Sheets…', 'busy');
-    return SH.sync(S.snapshot()).then(function (out) {
+    return SH.syncAny(S.snapshot()).then(function (out) {
       syncing = false;
       var now = new Date().toISOString();
       // write lastSync without triggering another sync
@@ -4051,11 +4176,14 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     var shf = doc.getElementById('sheets-form');
     if (shf) shf.addEventListener('submit', function (e) {
       e.preventDefault();
-      var url = shf.elements.sheetsUrl.value.trim();
+      var link = shf.elements.sheetId.value.trim();
+      var url = shf.elements.sheetsUrl ? shf.elements.sheetsUrl.value.trim() : S.settings().sheetsUrl;
+      if (link && !SH.sheetIdFrom(link)) { ui.toast('That is not a Google Sheet link. Copy it from the address bar of your sheet.', 'bad'); return; }
       if (url && !SH.validUrl(url)) { ui.toast('That is not an Apps Script web app URL. It should end with /exec', 'bad'); return; }
-      S.updateSettings({ sheetsUrl: url, sheetsAuto: shf.elements.sheetsAuto.checked });
+      S.updateSettings({ sheetId: link ? SH.sheetIdFrom(link) : '', sheetsUrl: url, sheetsAuto: shf.elements.sheetsAuto.checked });
       ui.toast('Google Sheets link saved', 'good');
       render();
+      if ((link || url) && e.submitter && e.submitter.getAttribute('data-sync')) runSync(false);
     });
     var al = doc.getElementById('f-autolock');
     if (al) al.addEventListener('change', function () { S.updateSettings({ autoLockMin: Number(al.value) }); ui.toast('Auto-lock set to ' + al.value + ' minutes'); });

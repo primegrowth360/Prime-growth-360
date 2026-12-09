@@ -706,3 +706,6 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
   .receipt-amount b { color: #000; }
   .privacy .m, .privacy .receipt-amount b { filter: none; }
 }
+.alt-sync { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--panel); }
+.alt-sync summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.alt-sync[open] summary { margin-bottom: 6px; }

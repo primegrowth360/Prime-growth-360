@@ -166,7 +166,7 @@
   function scheduleSync() {
     if (!S.ready()) return;
     var s = S.settings();
-    if (!s.sheetsAuto || !SH.validUrl(s.sheetsUrl)) return;
+    if (!s.sheetsAuto || !SH.linked(s)) return;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(function () { runSync(true); }, 30000);
   }
@@ -180,7 +180,7 @@
     if (syncing || !S.ready()) return Promise.resolve();
     syncing = true;
     setSyncStatus('Syncing to Google Sheets…', 'busy');
-    return SH.sync(S.snapshot()).then(function (out) {
+    return SH.syncAny(S.snapshot()).then(function (out) {
       syncing = false;
       var now = new Date().toISOString();
       // write lastSync without triggering another sync
@@ -299,11 +299,14 @@
     var shf = doc.getElementById('sheets-form');
     if (shf) shf.addEventListener('submit', function (e) {
       e.preventDefault();
-      var url = shf.elements.sheetsUrl.value.trim();
+      var link = shf.elements.sheetId.value.trim();
+      var url = shf.elements.sheetsUrl ? shf.elements.sheetsUrl.value.trim() : S.settings().sheetsUrl;
+      if (link && !SH.sheetIdFrom(link)) { ui.toast('That is not a Google Sheet link. Copy it from the address bar of your sheet.', 'bad'); return; }
       if (url && !SH.validUrl(url)) { ui.toast('That is not an Apps Script web app URL. It should end with /exec', 'bad'); return; }
-      S.updateSettings({ sheetsUrl: url, sheetsAuto: shf.elements.sheetsAuto.checked });
+      S.updateSettings({ sheetId: link ? SH.sheetIdFrom(link) : '', sheetsUrl: url, sheetsAuto: shf.elements.sheetsAuto.checked });
       ui.toast('Google Sheets link saved', 'good');
       render();
+      if ((link || url) && e.submitter && e.submitter.getAttribute('data-sync')) runSync(false);
     });
     var al = doc.getElementById('f-autolock');
     if (al) al.addEventListener('change', function () { S.updateSettings({ autoLockMin: Number(al.value) }); ui.toast('Auto-lock set to ' + al.value + ' minutes'); });
