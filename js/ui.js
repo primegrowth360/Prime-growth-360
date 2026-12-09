@@ -123,6 +123,8 @@
 
   /* ---------- feedback ---------- */
   function toast(msg, kind) {
+    // one message at a time: a new one replaces any still on screen
+    Array.prototype.forEach.call(doc.querySelectorAll('.toast'), function (t) { t.remove(); });
     var el = doc.createElement('div');
     el.className = 'toast' + (kind ? ' toast-' + kind : '');
     el.setAttribute('role', 'status');

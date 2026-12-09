@@ -724,6 +724,29 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
 .alt-sync { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--panel); }
 .alt-sync summary { cursor: pointer; font-weight: 600; color: var(--ink); }
 .alt-sync[open] summary { margin-bottom: 6px; }
+/* Live screen */
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good, #16a34a); margin-right: 7px; vertical-align: middle; box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); animation: live-pulse 1.8s infinite; }
+.nav .live-dot { margin: 0 0 0 auto; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45); } 70% { box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); } 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+.live-bar { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.live-date { font-family: var(--display); font-size: 16px; }
+.month-nav { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 16px; }
+.month-nav .icon-btn { font-size: 20px; line-height: 1; }
+.month-nav .icon-btn[disabled] { opacity: 0.35; cursor: default; }
+.live-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.pad-x { padding: 16px 18px 4px; }
+.lead-list { list-style: none; margin: 0; padding: 4px 0; }
+.lead-list li { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-top: 1px solid var(--line); }
+.lead-list li:first-child { border-top: none; }
+.lead-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.lead-main span { display: grid; min-width: 0; }
+.lead-main b, .lead-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lead-main small { color: var(--muted); }
+.lead-acts { display: flex; gap: 2px; }
+.day-table tr.dim td { color: var(--muted); }
+.day-table tfoot th { border-top: 2px solid var(--line-strong); }
+@media (max-width: 900px) { .live-split { grid-template-columns: minmax(0, 1fr); } }
 
 </style>
 </head>
@@ -743,6 +766,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     <button class="search-btn" data-action="quick-search"><svg class="ic" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.5-4.5"/></svg><span>Find a customer</span><kbd>Ctrl K</kbd></button>
     <nav class="nav" aria-label="Main">
       <a href="#/dashboard" data-nav="dashboard"><svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Founder dashboard</a>
+      <a href="#/live" data-nav="live"><svg class="ic" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Live: today &amp; month <span class="live-dot" aria-hidden="true"></span></a>
       <span class="nav-group">Customers</span>
       <a href="#/customers" data-nav="customers"><svg class="ic" viewBox="0 0 24 24"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7"/></svg>Customers & journey</a>
       <a href="#/onboarding" data-nav="onboarding"><svg class="ic" viewBox="0 0 24 24"><path d="M12 15l-3-3c1-4 4-8 10-9-1 6-5 9-9 10zM9 12H5l3-4h4M12 15v4l4-3v-4M6.5 17.5c-1 1-1.5 3-1.5 3s2-.5 3-1.5"/></svg>Onboarding <b class="nav-count" id="nav-ob-count" hidden></b></a>
@@ -1905,7 +1929,12 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     var tasks = [['Task', 'Customer', 'Due', 'Priority', 'Done']];
     db.tasks.forEach(function (t) { tasks.push([t.title, cname[t.customerId] || '', t.due || '', t.priority || '', t.done ? 'Yes' : 'No']); });
 
-    return { Customers: customers, Payments: payments, Invoices: invoices, 'Daily Sales': daily, Onboarding: onboarding, Deals: deals, Tasks: tasks };
+    var leads = [['Name', 'Company', 'Phone', 'Email', 'City', 'Source', 'Status', 'Added on', 'Notes']];
+    db.customers.filter(function (c) { return c.type === 'Lead'; })
+      .sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); })
+      .forEach(function (c) { leads.push([c.name, c.company || '', c.phone || '', c.email || '', c.city || '', c.source || '', 'Lead', String(c.createdAt || '').slice(0, 10), c.notes || '']); });
+
+    return { Customers: customers, Leads: leads, Payments: payments, Invoices: invoices, 'Daily Sales': daily, Onboarding: onboarding, Deals: deals, Tasks: tasks };
   }
 
   /** Apps Script the owner pastes into Extensions → Apps Script of their sheet. */
@@ -2048,13 +2077,28 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
         var have = titlesFrom(payload);
         if (!have) {
           // Unknown reply shape: add each tab on its own and ignore "already exists".
+          var inbox = [INBOX.payments, INBOX.leads].reduce(function (chain, n, i) {
+            // a new inbox tab gets its header; an existing one (add fails) is left untouched
+            return chain.then(function () {
+              return call('update_spreadsheet', { spreadsheetId: id, requests: [{ addSheet: { properties: { title: n, index: i } } }] })
+                .then(function () { return call('update_values', { spreadsheetId: id, range: quoteSheet(n) + '!A1', values: [INBOX_HEAD[n]] }); }, function () {});
+            });
+          }, Promise.resolve());
           return names.reduce(function (chain, n) {
             return chain.then(function () { return call('update_spreadsheet', { spreadsheetId: id, requests: [{ addSheet: { properties: { title: n } } }] }).catch(function () {}); });
-          }, Promise.resolve()).then(function () { return {}; });
+          }, inbox).then(function () { return {}; });
         }
         var missing = names.filter(function (n) { return !(n in have); });
-        if (!missing.length) return have;
-        return call('update_spreadsheet', { spreadsheetId: id, requests: missing.map(function (n) { return { addSheet: { properties: { title: n } } }; }) })
+        var inboxMissing = [INBOX.payments, INBOX.leads].filter(function (n) { return !(n in have); });
+        if (!missing.length && !inboxMissing.length) return have;
+        var reqs = inboxMissing.map(function (n, i) { return { addSheet: { properties: { title: n, index: i } } }; })
+          .concat(missing.map(function (n) { return { addSheet: { properties: { title: n } } }; }));
+        return call('update_spreadsheet', { spreadsheetId: id, requests: reqs })
+          .then(function () {
+            return inboxMissing.reduce(function (chain, n) {
+              return chain.then(function () { return call('update_values', { spreadsheetId: id, range: quoteSheet(n) + '!A1', values: [INBOX_HEAD[n]] }); });
+            }, Promise.resolve());
+          })
           .then(function () { return call('get_spreadsheet', { spreadsheetId: id, fields: fields }); })
           .then(function (p2) { return titlesFrom(p2) || have; });
       }).then(function (ids) {
@@ -2071,6 +2115,11 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
             reqs.push({ repeatCell: { range: { sheetId: ids[n], startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, foregroundColorStyle: { rgbColor: { red: 1, green: 1, blue: 1 } } }, backgroundColorStyle: { rgbColor: { red: 0.043, green: 0.18, blue: 0.133 } } } }, fields: 'userEnteredFormat(textFormat,backgroundColorStyle)' } });
             reqs.push({ updateSheetProperties: { properties: { sheetId: ids[n], gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } });
           });
+          [INBOX.payments, INBOX.leads].forEach(function (n) {
+            if (ids[n] == null) return;
+            reqs.push({ repeatCell: { range: { sheetId: ids[n], startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, foregroundColorStyle: { rgbColor: { red: 1, green: 1, blue: 1 } } }, backgroundColorStyle: { rgbColor: { red: 1, green: 0.416, blue: 0.239 } } } }, fields: 'userEnteredFormat(textFormat,backgroundColorStyle)' } });
+            reqs.push({ updateSheetProperties: { properties: { sheetId: ids[n], gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } });
+          });
           return reqs.length ? call('update_spreadsheet', { spreadsheetId: id, requests: reqs }).catch(function () {}) : null;
         });
       }).then(function () { return { ok: true, counts: counts, via: 'connector' }; }, function (e) { throw friendly(e); });
@@ -2079,6 +2128,13 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
 
   /* ---------- Reading new rows typed into the sheet (sheet → app) ---------- */
   var MODES = ['UPI', 'Cash', 'Bank Transfer', 'Cheque', 'Card', 'Other'];
+  // Inbox tabs: the owner types new rows here. The app never rewrites them; it only
+  // clears the rows it has saved, so a row typed during a sync cannot be lost.
+  var INBOX = { payments: 'New Payments', leads: 'New Leads' };
+  var INBOX_HEAD = {
+    'New Payments': ['Date', 'Customer', 'Amount', 'Mode', 'Reference', 'Invoice', 'Note'],
+    'New Leads': ['Name', 'Phone', 'Company', 'City', 'Source', 'Notes'],
+  };
   var ALIASES = {
     name: ['name', 'customer name', 'party', 'party name', 'client', 'client name'],
     company: ['company', 'firm', 'business'],
@@ -2086,6 +2142,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     email: ['email', 'e-mail', 'mail'],
     city: ['city', 'town', 'location'],
     type: ['type'], source: ['source', 'lead source'], tags: ['tags'], notes: ['notes', 'note', 'remarks'],
+    added: ['added on', 'date', 'lead date', 'created', 'created on'],
     date: ['date', 'payment date', 'paid on'],
     customer: ['customer', 'customer name', 'party', 'party name', 'client', 'name'],
     invoice: ['invoice', 'invoice no', 'invoice number', 'bill', 'bill no'],
@@ -2140,7 +2197,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
    */
   function planImport(db, tables, now) {
     now = now || new Date().toISOString();
-    var plan = { customers: [], payments: [], skipped: 0 };
+    var plan = { customers: [], payments: [], skipped: 0, consumed: {} };
     var byName = {}, byPhone = {}, byLabel = {};
     function index(c) {
       byName[c.name.trim().toLowerCase()] = c.id;
@@ -2163,34 +2220,44 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
       return c.id;
     }
 
-    var ct = tables.Customers || [];
-    if (ct.length > 1) {
-      var ci = headerIndex(ct[0], ['name', 'company', 'phone', 'email', 'city', 'type', 'source', 'tags', 'notes']);
-      ct.slice(1).forEach(function (r) {
+    function consume(tab, i) { if (!tab) return; (plan.consumed[tab] = plan.consumed[tab] || []).push(i + 2); }
+    function contacts(rows, forceLead, inbox) {
+      if (!rows || rows.length < 2) return;
+      var ci = headerIndex(rows[0], ['name', 'company', 'phone', 'email', 'city', 'type', 'source', 'tags', 'notes', 'added']);
+      rows.slice(1).forEach(function (r, i) {
         var name = cell(r, ci.name);
         if (!name) return;
+        consume(inbox, i);
         if (findCustomer(name, cell(r, ci.phone))) return;
         var f = { name: name, company: cell(r, ci.company), phone: cell(r, ci.phone), email: cell(r, ci.email), city: cell(r, ci.city), tags: cell(r, ci.tags), notes: cell(r, ci.notes) };
-        if (cell(r, ci.type)) f.type = cell(r, ci.type);
+        if (forceLead) f.type = 'Lead';
+        else if (cell(r, ci.type)) f.type = cell(r, ci.type);
         if (cell(r, ci.source)) f.source = cell(r, ci.source);
+        var day = dateCandidates(ci.added >= 0 ? r[ci.added] : '')[0];
+        if (day && day <= now.slice(0, 10)) f.createdAt = day === now.slice(0, 10) ? now : day + 'T12:00:00.000Z';
         addCustomer(f);
       });
     }
+    contacts(tables.Customers, false);
+    contacts(tables.Leads, true);
+    contacts(tables[INBOX.leads], true, INBOX.leads);
 
-    var pt = tables.Payments || [];
-    if (pt.length > 1) {
+    var invByNo = {};
+    db.invoices.forEach(function (i) { invByNo[String(i.number).toLowerCase()] = i; });
+    var seen = {};
+    function key(date, cid, amt, ref) { return date + '|' + cid + '|' + U.round2(amt) + '|' + String(ref || '').trim().toLowerCase(); }
+    db.payments.forEach(function (p) { seen[key(p.date, p.customerId, p.amount, p.reference)] = 1; });
+    function payRows(pt, inbox) {
+      if (!pt || pt.length < 2) return;
       var pi = headerIndex(pt[0], ['date', 'customer', 'invoice', 'amount', 'mode', 'reference', 'note']);
-      var invByNo = {};
-      db.invoices.forEach(function (i) { invByNo[String(i.number).toLowerCase()] = i; });
-      var seen = {};
-      function key(date, cid, amt, ref) { return date + '|' + cid + '|' + U.round2(amt) + '|' + String(ref || '').trim().toLowerCase(); }
-      db.payments.forEach(function (p) { seen[key(p.date, p.customerId, p.amount, p.reference)] = 1; });
-      pt.slice(1).forEach(function (r) {
+      pt.slice(1).forEach(function (r, i) {
         var dates = dateCandidates(pi.date >= 0 ? r[pi.date] : '');
         var amt = amountOf(pi.amount >= 0 ? r[pi.amount] : '');
         var label = cell(r, pi.customer);
         if (!label && !(amt > 0) && !dates.length) return; // empty row
+        if (inbox && !dates.length && !cell(r, pi.date)) dates = [now.slice(0, 10)]; // blank date in the inbox means today
         if (!dates.length || !(amt > 0) || !label) { plan.skipped++; return; }
+        consume(inbox, i);
         var inv = invByNo[cell(r, pi.invoice).toLowerCase()] || null;
         var cid = findCustomer(label) || (inv && inv.customerId) || addCustomer({ name: label.replace(/\s*\(.*\)\s*$/, '') || label });
         var ref = cell(r, pi.reference);
@@ -2201,6 +2268,8 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
         plan.payments.push({ id: U.uid(), date: dates[0], customerId: cid, invoiceId: inv && inv.customerId === cid ? inv.id : '', amount: U.round2(amt), mode: mode, reference: ref, note: cell(r, pi.note) || 'From Google Sheet', createdAt: now, updatedAt: now });
       });
     }
+    payRows(tables.Payments);
+    payRows(tables[INBOX.payments], INBOX.payments);
     return plan;
   }
 
@@ -2215,7 +2284,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
   function pullConnector(db, spreadsheetId) {
     return connector().then(function (mcp) {
       var id = sheetIdFrom(spreadsheetId);
-      if (!mcp || !id) return { customers: [], payments: [], skipped: 0 };
+      if (!mcp || !id) return { customers: [], payments: [], skipped: 0, consumed: {} };
       function read(tab) {
         return mcp.callTool(SERVER, 'get_values', { spreadsheetId: id, range: quoteSheet(tab) + '!A1:Z5000' }, { cache: false })
           .then(function (r) { return valuesFrom(r && r.payload); }, function (e) {
@@ -2223,9 +2292,25 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
             throw friendly(e);
           });
       }
-      return read('Customers').then(function (c) {
-        return read('Payments').then(function (p) { return planImport(db, { Customers: c, Payments: p }); });
-      });
+      var got = {};
+      return ['Customers', 'Leads', 'Payments', INBOX.payments, INBOX.leads].reduce(function (chain, tab) {
+        return chain.then(function () { return read(tab).then(function (v) { got[tab] = v; }); });
+      }, Promise.resolve()).then(function () { return planImport(db, got); });
+    });
+  }
+
+  /** After the app has saved imported rows, blank exactly those rows in the inbox tabs. */
+  function clearConsumed(spreadsheetId, consumed) {
+    var id = sheetIdFrom(spreadsheetId);
+    var ranges = [];
+    Object.keys(consumed || {}).forEach(function (tab) {
+      if (tab !== INBOX.payments && tab !== INBOX.leads) return;
+      consumed[tab].forEach(function (row) { ranges.push(quoteSheet(tab) + '!A' + row + ':Z' + row); });
+    });
+    if (!id || !ranges.length) return Promise.resolve(0);
+    return connector().then(function (mcp) {
+      if (!mcp) return 0;
+      return mcp.callTool(SERVER, 'batch_clear_values', { spreadsheetId: id, ranges: ranges }, { cache: false }).then(function () { return ranges.length; }, function (e) { throw friendly(e); });
     });
   }
 
@@ -2238,7 +2323,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
 
   function linked(s) { return !!(sheetIdFrom(s.sheetId) || validUrl(s.sheetsUrl)); }
 
-  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows, planImport: planImport, pullConnector: pullConnector, dateCandidates: dateCandidates };
+  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows, planImport: planImport, pullConnector: pullConnector, dateCandidates: dateCandidates, clearConsumed: clearConsumed, INBOX: INBOX, INBOX_HEAD: INBOX_HEAD };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CRM = root.CRM || {};
   root.CRM.sheets = api;
@@ -2371,6 +2456,8 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
 
   /* ---------- feedback ---------- */
   function toast(msg, kind) {
+    // one message at a time: a new one replaces any still on screen
+    Array.prototype.forEach.call(doc.querySelectorAll('.toast'), function (t) { t.remove(); });
     var el = doc.createElement('div');
     el.className = 'toast' + (kind ? ' toast-' + kind : '');
     el.setAttribute('role', 'status');
@@ -3132,6 +3219,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     customerSearch: '', customerSeg: 'All', taskFilter: 'Open', invoiceFilter: 'All', productSearch: '',
     paySearch: '', payMode: 'All', journeyTab: 'timeline', obView: 'board',
     ranges: { pay: U.dateRange('30d'), sales: U.dateRange('30d') },
+    liveView: 'today', liveMonth: '',
   };
   var mounts = [];
   function onMount(fn) { mounts.push(fn); }
@@ -3999,11 +4087,11 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
       '<div class="row-gap"><button class="btn" data-action="lock">' + icon('lock') + 'Lock now</button><button class="btn" data-action="change-passcode">Change passcode</button><button class="btn" data-action="privacy">' + icon('eyeoff') + 'Hide amounts on screen</button></div></section>';
 
     html += '<section class="card" id="set-sheets"><div class="card-head"><h2>' + icon('sheet') + ' Google Sheets</h2>' + (sheetsLinked ? badge('Linked', 'good') : badge('Not linked')) + '</div>' +
-      '<p>Two-way sync with your own Google Sheet. The app writes customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups, one tab each. New rows you type into the <b>Customers</b> or <b>Payments</b> tab are filled into the app automatically. Only your Google account receives the data.</p>' +
+      '<p>Two-way sync with your own Google Sheet. The app writes customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups, one tab each. Rows you type into the <b>New Payments</b> and <b>New Leads</b> tabs are filled into the app automatically. Only your Google account receives the data.</p>' +
       '<ol class="steps"><li>Open <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> to create a blank Google Sheet, and copy its link from the address bar.</li>' +
       '<li>Paste the link below and click <b>Connect &amp; sync</b>.</li>' +
       '<li>When Claude asks, allow <b>Google Sheets</b> for this app. If Google Sheets is not connected yet, add it in claude.ai → Settings → Connectors.</li>' +
-      '<li>To add data from the sheet, type a new row at the bottom of <b>Payments</b> (Date, Customer, Amount, and optionally Invoice, Mode, Reference) or <b>Customers</b> (Name, Phone, City…). It comes into the app on the next sync: on unlock, every 5 minutes with auto-sync on, or when you click Connect &amp; sync.</li></ol>' +
+      '<li>To add data from the sheet, type into the orange tabs <b>New Payments</b> (Customer and Amount; a blank Date means today) and <b>New Leads</b> (Name, Phone…). The app picks them up, then clears those rows so nothing is added twice. It checks on unlock, every minute on the Live screen, every 5 minutes with auto-sync on, and when you click Connect &amp; sync.</li></ol>' +
       '<form id="sheets-form" class="form-grid">' +
       F({ name: 'sheetId', label: 'Google Sheet link', placeholder: 'https://docs.google.com/spreadsheets/d/…/edit', full: true }, sheetUrl) +
       F({ name: 'sheetsAuto', label: 'Sync automatically after changes (every 30 seconds at most)', type: 'checkbox', full: true }, s.sheetsAuto) +
@@ -4024,11 +4112,98 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     return html;
   }
 
+  /* ======================================================================
+   * LIVE: today's payments and leads, or a whole month, refreshed every minute
+   * ==================================================================== */
+  function addedOn(cu) { return String(cu.createdAt || '').slice(0, 10); }
+  function monthLabel(ym) { return new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }); }
+
+  function live() {
+    var c = ctx();
+    var month = state.liveMonth || c.today.slice(0, 7);
+    var isToday = state.liveView === 'today';
+    var from = isToday ? c.today : month + '-01';
+    var to = isToday ? c.today : U.monthEnd(from);
+    if (!isToday && to > c.today) to = c.today;
+    var inPeriod = function (d) { return d >= from && d <= to; };
+
+    var pays = c.payments.filter(function (p) { return inPeriod(p.date); })
+      .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)); });
+    var leads = c.customers.filter(function (cu) { return inPeriod(addedOn(cu)) && cu.type !== 'Vendor' && cu.type !== 'Partner'; })
+      .sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+    var converted = leads.filter(function (cu) { return cu.type === 'Customer' || c.stats[cu.id].orders > 0 || c.payments.some(function (p) { return p.customerId === cu.id; }); });
+    var collected = U.sumBy(pays, function (p) { return p.amount; });
+    var billed = U.sumBy(c.sales.filter(function (i) { return inPeriod(i.date); }), function (i) { return c.inv[i.id].total; });
+
+    // same stretch of the previous day / month, for the comparison line
+    var prevFrom, prevTo;
+    if (isToday) { prevFrom = prevTo = U.addDays(c.today, -1); }
+    else { prevFrom = U.addMonths(from, -1); prevTo = U.addDays(prevFrom, U.daysBetween(from, to)); }
+    var prevCollected = U.sumBy(c.payments.filter(function (p) { return p.date >= prevFrom && p.date <= prevTo; }), function (p) { return p.amount; });
+    var prevLeads = c.customers.filter(function (cu) { var d = addedOn(cu); return d >= prevFrom && d <= prevTo; }).length;
+    var vs = isToday ? ' vs yesterday' : ' vs same days last month';
+
+    var linked = root.CRM.sheets.linked(c.s);
+    var now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    var html = ui.pageHeader('Live', '<span class="live-dot" aria-hidden="true"></span>Updated ' + esc(now) + (linked ? ' · Google Sheet checked every minute' : ' · refreshes every minute'),
+      '<button class="btn" data-action="new-lead">' + icon('plus') + 'Lead</button><button class="btn btn-primary" data-action="new-payment">' + icon('plus') + 'Payment</button>');
+
+    html += '<div class="toolbar live-bar"><div class="chips">' +
+      '<button class="chip' + (isToday ? ' active' : '') + '" data-action="live-view" data-view="today">Today</button>' +
+      '<button class="chip' + (!isToday ? ' active' : '') + '" data-action="live-view" data-view="month">Month</button></div>' +
+      (!isToday ? '<div class="month-nav"><button class="icon-btn" data-action="live-month" data-step="-1" aria-label="Previous month">‹</button><b>' + esc(monthLabel(month)) + '</b>' +
+        '<button class="icon-btn" data-action="live-month" data-step="1" aria-label="Next month"' + (month >= c.today.slice(0, 7) ? ' disabled' : '') + '>›</button></div>' : '<b class="live-date">' + esc(new Date(c.today + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })) + '</b>') +
+      '</div>';
+
+    // big figures in short form (₹3.07 L) so they never get cut off; the exact figure shows on hover
+    var big = function (n) { return Math.abs(n) >= 100000 ? '<span class="m" title="' + esc(money(n)) + '">' + esc(ui.moneyShort(n)) + '</span>' : m(n); };
+    html += '<div class="kpis">' +
+      ui.kpi({ label: 'Collected', ic: 'wallet', value: big(collected), sub: ui.delta(U.percentChange(collected, prevCollected)) + vs, tone: 'brand' }) +
+      ui.kpi({ label: 'Payments', ic: 'receipt', value: String(pays.length), sub: pays.length ? 'average ' + big(collected / pays.length) : 'none yet' }) +
+      ui.kpi({ label: 'New leads', ic: 'users', value: String(leads.length), sub: ui.delta(U.percentChange(leads.length, prevLeads)) + vs }) +
+      ui.kpi({ label: 'Converted', ic: 'star', value: String(converted.length), sub: leads.length ? Math.round(converted.length / leads.length * 100) + '% of new leads' : 'no new leads' }) +
+      (!isToday ? ui.kpi({ label: 'Billed', ic: 'file', value: big(billed) }) : '') +
+      '</div>';
+
+    var payHtml = pays.length ? payList(pays, true) : '<div class="pad">' + ui.emptyState('wallet', isToday ? 'No payment yet today' : 'No payments this month', 'Record one here, or type it into the New Payments tab of your Google Sheet.', '<button class="btn btn-primary btn-sm" data-action="new-payment">' + icon('plus') + 'Payment</button>') + '</div>';
+    var leadHtml = leads.length ? '<ul class="lead-list">' + leads.map(function (cu) {
+      var isLead = !converted.some(function (x) { return x.id === cu.id; });
+      return '<li><a class="lead-main" href="#/customers/' + esc(cu.id) + '">' + ui.avatar(cu, 'sm') + '<span><b>' + esc(cu.name) + '</b><small>' +
+        esc([cu.company, cu.city, cu.source, isToday ? '' : ui.shortDate(addedOn(cu))].filter(Boolean).join(' · ')) + '</small></span></a>' +
+        badge(isLead ? 'Lead' : 'Converted', isLead ? '' : 'good') + '<span class="lead-acts">' + ui.contactLinks(cu) + '</span></li>';
+    }).join('') + '</ul>' : '<div class="pad">' + ui.emptyState('users', isToday ? 'No new lead today' : 'No new leads this month', 'Add one here, or type it into the New Leads tab of your Google Sheet.', '<button class="btn btn-sm" data-action="new-lead">' + icon('plus') + 'Lead</button>') + '</div>';
+
+    html += '<div class="split live-split"><section class="card flush"><div class="card-head pad-x"><h2>' + icon('wallet') + ' Payments</h2><b class="m">' + esc(money(collected)) + '</b></div>' + payHtml + '</section>' +
+      '<section class="card flush"><div class="card-head pad-x"><h2>' + icon('users') + ' New leads</h2><span class="muted">' + leads.length + '</span></div>' + leadHtml + '</section></div>';
+
+    if (!isToday) {
+      var rows = [], d = to, tot = { n: 0, amt: 0, leads: 0 };
+      while (d >= from) {
+        var dp = pays.filter(function (p) { return p.date === d; });
+        var dl = leads.filter(function (cu) { return addedOn(cu) === d; }).length;
+        var amt = U.sumBy(dp, function (p) { return p.amount; });
+        tot.n += dp.length; tot.amt += amt; tot.leads += dl;
+        rows.push('<tr' + (dp.length || dl ? '' : ' class="dim"') + '><td>' + esc(new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })) + (d === c.today ? ' ' + badge('Today', 'brand') : '') + '</td>' +
+          '<td class="num">' + (dp.length || '—') + '</td><td class="num m">' + (amt ? esc(money(amt)) : '—') + '</td><td class="num">' + (dl || '—') + '</td></tr>');
+        d = U.addDays(d, -1);
+      }
+      html += '<section class="card"><div class="card-head"><h2>Day by day · ' + esc(monthLabel(month)) + '</h2><button class="btn btn-sm" data-action="export-live">' + icon('download') + 'Export</button></div>' +
+        '<div class="table-wrap"><table class="table day-table"><thead><tr><th>Date</th><th class="num">Payments</th><th class="num">Collected</th><th class="num">New leads</th></tr></thead><tbody>' + rows.join('') + '</tbody>' +
+        '<tfoot><tr><th>Total</th><th class="num">' + tot.n + '</th><th class="num m">' + esc(money(tot.amt)) + '</th><th class="num">' + tot.leads + '</th></tr></tfoot></table></div></section>';
+      state._liveRows = [['Date', 'Payments', 'Collected', 'New leads']].concat(rows.map(function (_, i) {
+        var day = U.addDays(to, -i);
+        var dp = pays.filter(function (p) { return p.date === day; });
+        return [day, dp.length, U.sumBy(dp, function (p) { return p.amount; }), leads.filter(function (cu) { return addedOn(cu) === day; }).length];
+      }));
+    }
+    return html;
+  }
+
   root.CRM.views = {
     state: state, mounts: mounts, ctx: ctx,
     dashboard: dashboard, customers: customers, journey: journey, pipeline: pipeline, onboarding: onboarding, onboardingDetail: onboardingDetail,
     payments: payments, receipt: receipt, sales: sales, repeat: repeat, tasks: tasks, invoices: invoices, invoiceDetail: invoiceDetail,
-    products: products, settings: settings,
+    products: products, settings: settings, live: live,
   };
 })(window);
 
@@ -4222,7 +4397,12 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     var pull = SH.sheetIdFrom(link) ? SH.pullConnector(S.snapshot(), link) : Promise.resolve(null);
     return pull.then(function (plan) {
       var added = applyImport(plan);
-      return SH.syncAny(S.snapshot()).then(function (out) { out.added = added; return out; });
+      return SH.syncAny(S.snapshot()).then(function (out) {
+        out.added = added;
+        // Only after the new rows are saved on this device, remove them from the inbox tabs.
+        if (!plan || !Object.keys(plan.consumed || {}).length) return out;
+        return flush().then(function () { return SH.clearConsumed(link, plan.consumed); }).then(function () { return out; });
+      });
     }).then(function (out) {
       syncing = false;
       var now = new Date().toISOString();
@@ -4256,6 +4436,13 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
     }
     return res;
   }
+  // The Live screen refreshes every minute and, with a sheet linked, checks it for new rows.
+  setInterval(function () {
+    if (!S.ready() || doc.hidden || location.hash !== '#/live') return;
+    if (doc.querySelector('.modal, .dialog-layer') || (doc.activeElement && /INPUT|TEXTAREA|SELECT/.test(doc.activeElement.tagName))) return;
+    if (SH.sheetIdFrom(S.settings().sheetId)) runSync(true).then(function () { if (location.hash === '#/live' && !doc.querySelector('.modal, .dialog-layer')) render(); });
+    else render();
+  }, 60 * 1000);
   // With auto-sync on, pick up rows typed into the sheet every few minutes.
   setInterval(function () {
     if (!S.ready() || doc.hidden) return;
@@ -4265,6 +4452,7 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
 
   /* ---------- router ---------- */
   var ROUTES = [
+    { re: /^#\/live$/, nav: 'live', fn: V.live, title: 'Live' },
     { re: /^#\/customers\/(.+)$/, nav: 'customers', fn: V.journey, title: 'Customer' },
     { re: /^#\/customers$/, nav: 'customers', fn: V.customers, title: 'Customers' },
     { re: /^#\/onboarding\/(.+)$/, nav: 'onboarding', fn: V.onboardingDetail, title: 'Onboarding' },
@@ -4573,6 +4761,18 @@ input, select, textarea { font: 16px var(--font); color: var(--ink); }
         var t = U.invoiceTotals(i.items, i.taxRate, i.discount), st = U.invoiceState(i, pays);
         return { number: i.number, customer: S.customerName(i.customerId), date: i.date, dueDate: i.dueDate, status: st.status, subtotal: t.subtotal, discount: t.discount, taxRate: i.taxRate, tax: t.tax, total: t.total, paid: st.paid, balance: st.balance };
       }), ['number', 'customer', 'date', 'dueDate', 'status', 'subtotal', 'discount', 'taxRate', 'tax', 'total', 'paid', 'balance']);
+    },
+    'new-lead': function () { F.editCustomer(null); },
+    'live-view': function (el) { state.liveView = el.dataset.view; if (state.liveView === 'month' && !state.liveMonth) state.liveMonth = U.todayISO().slice(0, 7); render(); },
+    'live-month': function (el) {
+      var cur = (state.liveMonth || U.todayISO().slice(0, 7)) + '-01';
+      var next = U.addMonths(cur, Number(el.dataset.step)).slice(0, 7);
+      if (next > U.todayISO().slice(0, 7)) return;
+      state.liveMonth = next; render();
+    },
+    'export-live': function () {
+      var rows = state._liveRows || [];
+      csv('day-by-day-' + (state.liveMonth || U.todayISO().slice(0, 7)), rows.slice(1).map(function (r) { return { date: r[0], payments: r[1], collected: r[2], new_leads: r[3] }; }), ['date', 'payments', 'collected', 'new_leads']);
     },
     'export-payments': function () {
       var r = state.ranges.pay;

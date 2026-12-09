@@ -15,7 +15,7 @@ const db = {
 
 test('buildTables produces one sheet per area with headers and joined names', () => {
   const t = SH.buildTables(db, '2026-11-05');
-  assert.deepEqual(Object.keys(t), ['Customers', 'Payments', 'Invoices', 'Daily Sales', 'Onboarding', 'Deals', 'Tasks']);
+  assert.deepEqual(Object.keys(t), ['Customers', 'Leads', 'Payments', 'Invoices', 'Daily Sales', 'Onboarding', 'Deals', 'Tasks']);
   assert.deepEqual(t.Payments[1], ['2026-11-03', 'Rahul (Sharma Traders)', 'INV-0001', 500, 'UPI', 'UTR1', '']);
   const invRow = t.Invoices[1];
   assert.equal(invRow[4], 'Partly Paid');
@@ -80,11 +80,15 @@ test('syncConnector adds missing tabs, clears and writes every table through the
   const add = calls.find((c) => c.tool === 'update_spreadsheet' && c.input.requests[0].addSheet);
   const added = add.input.requests.map((r) => r.addSheet.properties.title);
   assert.ok(!added.includes('Customers') && added.includes('Payments') && added.includes('Sync'));
-  const writes = calls.filter((c) => c.tool === 'update_values');
-  assert.equal(writes.length, 8);
+  const writes = calls.filter((c) => c.tool === 'update_values' && !/^'New /.test(c.input.range));
+  assert.equal(writes.length, 9);
+  const inboxHeads = calls.filter((c) => c.tool === 'update_values' && /^'New /.test(c.input.range));
+  assert.deepEqual(inboxHeads.map((c) => c.input.values[0][0]), ['Date', 'Name']);
+  assert.ok(added.indexOf('New Payments') === 0 && add.input.requests[0].addSheet.properties.index === 0);
+  assert.ok(!calls.some((c) => c.tool === 'batch_clear_values' && c.input.ranges.some((r) => /^'New /.test(r))));
   const pay = writes.find((w) => w.input.range === "'Payments'!A1");
   assert.equal(pay.input.values[1][3], 500);
-  assert.equal(calls.filter((c) => c.tool === 'batch_clear_values')[0].input.ranges.length, 8);
+  assert.equal(calls.filter((c) => c.tool === 'batch_clear_values')[0].input.ranges.length, 9);
   assert.ok(calls.find((c) => c.tool === 'update_values' && c.input.range === "'Daily Sales'!A1"));
   delete globalThis.claude;
 });
@@ -105,7 +109,7 @@ test('syncConnector still writes when the spreadsheet reply has an unexpected sh
   const fresh = require('../js/sheets.js');
   const out = await fresh.syncConnector(db, '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789');
   assert.equal(out.ok, true);
-  assert.equal(calls.filter((t) => t === 'update_values').length, 8);
+  assert.equal(calls.filter((t) => t === 'update_values').length, 11); // 9 tables + 2 new inbox headers
   delete globalThis.claude;
 });
 
@@ -146,4 +150,44 @@ test('planImport twice in a row adds nothing the second time', () => {
   assert.equal(first.payments.length, 1);
   const db2 = Object.assign({}, db, { payments: db.payments.concat(first.payments) });
   assert.equal(SH.planImport(db2, sheet).payments.length, 0);
+});
+
+test('Leads tab: leads are written out, and rows typed into it come back as leads with their date', () => {
+  const db2 = Object.assign({}, db, { customers: db.customers.concat([{ id: 'l1', name: 'Asha', type: 'Lead', phone: '9000000001', source: 'Instagram', createdAt: '2026-12-01T10:00:00Z' }]) });
+  const t = SH.buildTables(db2, '2026-12-09');
+  assert.deepEqual(t.Leads[0].slice(0, 3), ['Name', 'Company', 'Phone']);
+  assert.equal(t.Leads.length, 2);
+  assert.equal(t.Leads[1][0], 'Asha');
+  const sheet = { Leads: t.Leads.concat([['Dev Shah', '', '98765 43210', '', 'Rajkot', 'Walk-in', '', '08/12/2026', ''], ['Today Lead', '', '', '', '', '', '', '', '']]) };
+  const plan = SH.planImport(db2, sheet, '2026-12-09T08:00:00.000Z');
+  assert.deepEqual(plan.customers.map((c) => [c.name, c.type, c.createdAt.slice(0, 10)]), [['Dev Shah', 'Lead', '2026-12-08'], ['Today Lead', 'Lead', '2026-12-09']]);
+  assert.equal(plan.customers[0].source, 'Walk-in');
+});
+
+test('inbox rows are imported and reported for clearing; incomplete ones stay', () => {
+  const sheet = {
+    'New Payments': [['Date', 'Customer', 'Amount', 'Mode', 'Reference', 'Invoice', 'Note'],
+      ['', 'Rahul', '1200', 'UPI', 'UTR55', '', ''],
+      ['', '', '', '', '', '', ''],
+      ['10/12/2026', 'Nobody Yet', '', '', '', '', ''],
+      ['2026-11-03', 'Rahul (Sharma Traders)', 500, 'UPI', 'UTR1', '', '']],
+    'New Leads': [['Name', 'Phone', 'Company', 'City', 'Source', 'Notes'], ['Kavya', '9000000002', '', 'Vadodara', 'Referral', ''], ['Rahul', '', '', '', '', '']],
+  };
+  const plan = SH.planImport(db, sheet, '2026-12-09T08:00:00.000Z');
+  assert.deepEqual(plan.payments.map((p) => [p.date, p.amount, p.customerId]), [['2026-12-09', 1200, 'c1']]);
+  assert.deepEqual(plan.customers.map((c) => [c.name, c.type, c.source]), [['Kavya', 'Lead', 'Referral']]);
+  // row 2 imported, row 5 was already in the app: both cleared. Row 4 lacks an amount: kept for fixing.
+  assert.deepEqual(plan.consumed, { 'New Leads': [2, 3], 'New Payments': [2, 5] });
+  assert.equal(plan.skipped, 1);
+});
+
+test('clearConsumed blanks only the consumed inbox rows', async () => {
+  delete require.cache[require.resolve('../js/sheets.js')];
+  const calls = [];
+  globalThis.claude = { use: () => Promise.resolve({ callTool: (srv, tool, input) => { calls.push([tool, input]); return Promise.resolve({ payload: {} }); } }) };
+  const fresh = require('../js/sheets.js');
+  const n = await fresh.clearConsumed('1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789', { 'New Payments': [2, 5], Payments: [9] });
+  assert.equal(n, 2);
+  assert.deepEqual(calls[0][1].ranges, ["'New Payments'!A2:Z2", "'New Payments'!A5:Z5"]);
+  delete globalThis.claude;
 });

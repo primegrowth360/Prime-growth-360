@@ -10,6 +10,7 @@
     customerSearch: '', customerSeg: 'All', taskFilter: 'Open', invoiceFilter: 'All', productSearch: '',
     paySearch: '', payMode: 'All', journeyTab: 'timeline', obView: 'board',
     ranges: { pay: U.dateRange('30d'), sales: U.dateRange('30d') },
+    liveView: 'today', liveMonth: '',
   };
   var mounts = [];
   function onMount(fn) { mounts.push(fn); }
@@ -877,11 +878,11 @@
       '<div class="row-gap"><button class="btn" data-action="lock">' + icon('lock') + 'Lock now</button><button class="btn" data-action="change-passcode">Change passcode</button><button class="btn" data-action="privacy">' + icon('eyeoff') + 'Hide amounts on screen</button></div></section>';
 
     html += '<section class="card" id="set-sheets"><div class="card-head"><h2>' + icon('sheet') + ' Google Sheets</h2>' + (sheetsLinked ? badge('Linked', 'good') : badge('Not linked')) + '</div>' +
-      '<p>Two-way sync with your own Google Sheet. The app writes customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups, one tab each. New rows you type into the <b>Customers</b> or <b>Payments</b> tab are filled into the app automatically. Only your Google account receives the data.</p>' +
+      '<p>Two-way sync with your own Google Sheet. The app writes customers, payments, invoices, day-wise sales, onboarding, deals and follow-ups, one tab each. Rows you type into the <b>New Payments</b> and <b>New Leads</b> tabs are filled into the app automatically. Only your Google account receives the data.</p>' +
       '<ol class="steps"><li>Open <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> to create a blank Google Sheet, and copy its link from the address bar.</li>' +
       '<li>Paste the link below and click <b>Connect &amp; sync</b>.</li>' +
       '<li>When Claude asks, allow <b>Google Sheets</b> for this app. If Google Sheets is not connected yet, add it in claude.ai → Settings → Connectors.</li>' +
-      '<li>To add data from the sheet, type a new row at the bottom of <b>Payments</b> (Date, Customer, Amount, and optionally Invoice, Mode, Reference) or <b>Customers</b> (Name, Phone, City…). It comes into the app on the next sync: on unlock, every 5 minutes with auto-sync on, or when you click Connect &amp; sync.</li></ol>' +
+      '<li>To add data from the sheet, type into the orange tabs <b>New Payments</b> (Customer and Amount; a blank Date means today) and <b>New Leads</b> (Name, Phone…). The app picks them up, then clears those rows so nothing is added twice. It checks on unlock, every minute on the Live screen, every 5 minutes with auto-sync on, and when you click Connect &amp; sync.</li></ol>' +
       '<form id="sheets-form" class="form-grid">' +
       F({ name: 'sheetId', label: 'Google Sheet link', placeholder: 'https://docs.google.com/spreadsheets/d/…/edit', full: true }, sheetUrl) +
       F({ name: 'sheetsAuto', label: 'Sync automatically after changes (every 30 seconds at most)', type: 'checkbox', full: true }, s.sheetsAuto) +
@@ -902,10 +903,97 @@
     return html;
   }
 
+  /* ======================================================================
+   * LIVE: today's payments and leads, or a whole month, refreshed every minute
+   * ==================================================================== */
+  function addedOn(cu) { return String(cu.createdAt || '').slice(0, 10); }
+  function monthLabel(ym) { return new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }); }
+
+  function live() {
+    var c = ctx();
+    var month = state.liveMonth || c.today.slice(0, 7);
+    var isToday = state.liveView === 'today';
+    var from = isToday ? c.today : month + '-01';
+    var to = isToday ? c.today : U.monthEnd(from);
+    if (!isToday && to > c.today) to = c.today;
+    var inPeriod = function (d) { return d >= from && d <= to; };
+
+    var pays = c.payments.filter(function (p) { return inPeriod(p.date); })
+      .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)); });
+    var leads = c.customers.filter(function (cu) { return inPeriod(addedOn(cu)) && cu.type !== 'Vendor' && cu.type !== 'Partner'; })
+      .sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+    var converted = leads.filter(function (cu) { return cu.type === 'Customer' || c.stats[cu.id].orders > 0 || c.payments.some(function (p) { return p.customerId === cu.id; }); });
+    var collected = U.sumBy(pays, function (p) { return p.amount; });
+    var billed = U.sumBy(c.sales.filter(function (i) { return inPeriod(i.date); }), function (i) { return c.inv[i.id].total; });
+
+    // same stretch of the previous day / month, for the comparison line
+    var prevFrom, prevTo;
+    if (isToday) { prevFrom = prevTo = U.addDays(c.today, -1); }
+    else { prevFrom = U.addMonths(from, -1); prevTo = U.addDays(prevFrom, U.daysBetween(from, to)); }
+    var prevCollected = U.sumBy(c.payments.filter(function (p) { return p.date >= prevFrom && p.date <= prevTo; }), function (p) { return p.amount; });
+    var prevLeads = c.customers.filter(function (cu) { var d = addedOn(cu); return d >= prevFrom && d <= prevTo; }).length;
+    var vs = isToday ? ' vs yesterday' : ' vs same days last month';
+
+    var linked = root.CRM.sheets.linked(c.s);
+    var now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    var html = ui.pageHeader('Live', '<span class="live-dot" aria-hidden="true"></span>Updated ' + esc(now) + (linked ? ' · Google Sheet checked every minute' : ' · refreshes every minute'),
+      '<button class="btn" data-action="new-lead">' + icon('plus') + 'Lead</button><button class="btn btn-primary" data-action="new-payment">' + icon('plus') + 'Payment</button>');
+
+    html += '<div class="toolbar live-bar"><div class="chips">' +
+      '<button class="chip' + (isToday ? ' active' : '') + '" data-action="live-view" data-view="today">Today</button>' +
+      '<button class="chip' + (!isToday ? ' active' : '') + '" data-action="live-view" data-view="month">Month</button></div>' +
+      (!isToday ? '<div class="month-nav"><button class="icon-btn" data-action="live-month" data-step="-1" aria-label="Previous month">‹</button><b>' + esc(monthLabel(month)) + '</b>' +
+        '<button class="icon-btn" data-action="live-month" data-step="1" aria-label="Next month"' + (month >= c.today.slice(0, 7) ? ' disabled' : '') + '>›</button></div>' : '<b class="live-date">' + esc(new Date(c.today + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })) + '</b>') +
+      '</div>';
+
+    // big figures in short form (₹3.07 L) so they never get cut off; the exact figure shows on hover
+    var big = function (n) { return Math.abs(n) >= 100000 ? '<span class="m" title="' + esc(money(n)) + '">' + esc(ui.moneyShort(n)) + '</span>' : m(n); };
+    html += '<div class="kpis">' +
+      ui.kpi({ label: 'Collected', ic: 'wallet', value: big(collected), sub: ui.delta(U.percentChange(collected, prevCollected)) + vs, tone: 'brand' }) +
+      ui.kpi({ label: 'Payments', ic: 'receipt', value: String(pays.length), sub: pays.length ? 'average ' + big(collected / pays.length) : 'none yet' }) +
+      ui.kpi({ label: 'New leads', ic: 'users', value: String(leads.length), sub: ui.delta(U.percentChange(leads.length, prevLeads)) + vs }) +
+      ui.kpi({ label: 'Converted', ic: 'star', value: String(converted.length), sub: leads.length ? Math.round(converted.length / leads.length * 100) + '% of new leads' : 'no new leads' }) +
+      (!isToday ? ui.kpi({ label: 'Billed', ic: 'file', value: big(billed) }) : '') +
+      '</div>';
+
+    var payHtml = pays.length ? payList(pays, true) : '<div class="pad">' + ui.emptyState('wallet', isToday ? 'No payment yet today' : 'No payments this month', 'Record one here, or type it into the New Payments tab of your Google Sheet.', '<button class="btn btn-primary btn-sm" data-action="new-payment">' + icon('plus') + 'Payment</button>') + '</div>';
+    var leadHtml = leads.length ? '<ul class="lead-list">' + leads.map(function (cu) {
+      var isLead = !converted.some(function (x) { return x.id === cu.id; });
+      return '<li><a class="lead-main" href="#/customers/' + esc(cu.id) + '">' + ui.avatar(cu, 'sm') + '<span><b>' + esc(cu.name) + '</b><small>' +
+        esc([cu.company, cu.city, cu.source, isToday ? '' : ui.shortDate(addedOn(cu))].filter(Boolean).join(' · ')) + '</small></span></a>' +
+        badge(isLead ? 'Lead' : 'Converted', isLead ? '' : 'good') + '<span class="lead-acts">' + ui.contactLinks(cu) + '</span></li>';
+    }).join('') + '</ul>' : '<div class="pad">' + ui.emptyState('users', isToday ? 'No new lead today' : 'No new leads this month', 'Add one here, or type it into the New Leads tab of your Google Sheet.', '<button class="btn btn-sm" data-action="new-lead">' + icon('plus') + 'Lead</button>') + '</div>';
+
+    html += '<div class="split live-split"><section class="card flush"><div class="card-head pad-x"><h2>' + icon('wallet') + ' Payments</h2><b class="m">' + esc(money(collected)) + '</b></div>' + payHtml + '</section>' +
+      '<section class="card flush"><div class="card-head pad-x"><h2>' + icon('users') + ' New leads</h2><span class="muted">' + leads.length + '</span></div>' + leadHtml + '</section></div>';
+
+    if (!isToday) {
+      var rows = [], d = to, tot = { n: 0, amt: 0, leads: 0 };
+      while (d >= from) {
+        var dp = pays.filter(function (p) { return p.date === d; });
+        var dl = leads.filter(function (cu) { return addedOn(cu) === d; }).length;
+        var amt = U.sumBy(dp, function (p) { return p.amount; });
+        tot.n += dp.length; tot.amt += amt; tot.leads += dl;
+        rows.push('<tr' + (dp.length || dl ? '' : ' class="dim"') + '><td>' + esc(new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })) + (d === c.today ? ' ' + badge('Today', 'brand') : '') + '</td>' +
+          '<td class="num">' + (dp.length || '—') + '</td><td class="num m">' + (amt ? esc(money(amt)) : '—') + '</td><td class="num">' + (dl || '—') + '</td></tr>');
+        d = U.addDays(d, -1);
+      }
+      html += '<section class="card"><div class="card-head"><h2>Day by day · ' + esc(monthLabel(month)) + '</h2><button class="btn btn-sm" data-action="export-live">' + icon('download') + 'Export</button></div>' +
+        '<div class="table-wrap"><table class="table day-table"><thead><tr><th>Date</th><th class="num">Payments</th><th class="num">Collected</th><th class="num">New leads</th></tr></thead><tbody>' + rows.join('') + '</tbody>' +
+        '<tfoot><tr><th>Total</th><th class="num">' + tot.n + '</th><th class="num m">' + esc(money(tot.amt)) + '</th><th class="num">' + tot.leads + '</th></tr></tfoot></table></div></section>';
+      state._liveRows = [['Date', 'Payments', 'Collected', 'New leads']].concat(rows.map(function (_, i) {
+        var day = U.addDays(to, -i);
+        var dp = pays.filter(function (p) { return p.date === day; });
+        return [day, dp.length, U.sumBy(dp, function (p) { return p.amount; }), leads.filter(function (cu) { return addedOn(cu) === day; }).length];
+      }));
+    }
+    return html;
+  }
+
   root.CRM.views = {
     state: state, mounts: mounts, ctx: ctx,
     dashboard: dashboard, customers: customers, journey: journey, pipeline: pipeline, onboarding: onboarding, onboardingDetail: onboardingDetail,
     payments: payments, receipt: receipt, sales: sales, repeat: repeat, tasks: tasks, invoices: invoices, invoiceDetail: invoiceDetail,
-    products: products, settings: settings,
+    products: products, settings: settings, live: live,
   };
 })(window);

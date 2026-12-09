@@ -186,7 +186,12 @@
     var pull = SH.sheetIdFrom(link) ? SH.pullConnector(S.snapshot(), link) : Promise.resolve(null);
     return pull.then(function (plan) {
       var added = applyImport(plan);
-      return SH.syncAny(S.snapshot()).then(function (out) { out.added = added; return out; });
+      return SH.syncAny(S.snapshot()).then(function (out) {
+        out.added = added;
+        // Only after the new rows are saved on this device, remove them from the inbox tabs.
+        if (!plan || !Object.keys(plan.consumed || {}).length) return out;
+        return flush().then(function () { return SH.clearConsumed(link, plan.consumed); }).then(function () { return out; });
+      });
     }).then(function (out) {
       syncing = false;
       var now = new Date().toISOString();
@@ -220,6 +225,13 @@
     }
     return res;
   }
+  // The Live screen refreshes every minute and, with a sheet linked, checks it for new rows.
+  setInterval(function () {
+    if (!S.ready() || doc.hidden || location.hash !== '#/live') return;
+    if (doc.querySelector('.modal, .dialog-layer') || (doc.activeElement && /INPUT|TEXTAREA|SELECT/.test(doc.activeElement.tagName))) return;
+    if (SH.sheetIdFrom(S.settings().sheetId)) runSync(true).then(function () { if (location.hash === '#/live' && !doc.querySelector('.modal, .dialog-layer')) render(); });
+    else render();
+  }, 60 * 1000);
   // With auto-sync on, pick up rows typed into the sheet every few minutes.
   setInterval(function () {
     if (!S.ready() || doc.hidden) return;
@@ -229,6 +241,7 @@
 
   /* ---------- router ---------- */
   var ROUTES = [
+    { re: /^#\/live$/, nav: 'live', fn: V.live, title: 'Live' },
     { re: /^#\/customers\/(.+)$/, nav: 'customers', fn: V.journey, title: 'Customer' },
     { re: /^#\/customers$/, nav: 'customers', fn: V.customers, title: 'Customers' },
     { re: /^#\/onboarding\/(.+)$/, nav: 'onboarding', fn: V.onboardingDetail, title: 'Onboarding' },
@@ -537,6 +550,18 @@
         var t = U.invoiceTotals(i.items, i.taxRate, i.discount), st = U.invoiceState(i, pays);
         return { number: i.number, customer: S.customerName(i.customerId), date: i.date, dueDate: i.dueDate, status: st.status, subtotal: t.subtotal, discount: t.discount, taxRate: i.taxRate, tax: t.tax, total: t.total, paid: st.paid, balance: st.balance };
       }), ['number', 'customer', 'date', 'dueDate', 'status', 'subtotal', 'discount', 'taxRate', 'tax', 'total', 'paid', 'balance']);
+    },
+    'new-lead': function () { F.editCustomer(null); },
+    'live-view': function (el) { state.liveView = el.dataset.view; if (state.liveView === 'month' && !state.liveMonth) state.liveMonth = U.todayISO().slice(0, 7); render(); },
+    'live-month': function (el) {
+      var cur = (state.liveMonth || U.todayISO().slice(0, 7)) + '-01';
+      var next = U.addMonths(cur, Number(el.dataset.step)).slice(0, 7);
+      if (next > U.todayISO().slice(0, 7)) return;
+      state.liveMonth = next; render();
+    },
+    'export-live': function () {
+      var rows = state._liveRows || [];
+      csv('day-by-day-' + (state.liveMonth || U.todayISO().slice(0, 7)), rows.slice(1).map(function (r) { return { date: r[0], payments: r[1], collected: r[2], new_leads: r[3] }; }), ['date', 'payments', 'collected', 'new_leads']);
     },
     'export-payments': function () {
       var r = state.ranges.pay;

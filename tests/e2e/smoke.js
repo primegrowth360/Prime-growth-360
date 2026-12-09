@@ -8,7 +8,7 @@ const fs = require('fs');
 const OUT = process.argv[2] || path.join(__dirname, 'shots');
 const URL = 'file://' + path.resolve(__dirname, '../..', process.env.QC_FILE || 'index.html');
 const PASS = 'Growth@2026';
-const ROUTES = ['dashboard', 'customers', 'onboarding', 'repeat', 'payments', 'sales', 'invoices', 'pipeline', 'tasks', 'products', 'settings'];
+const ROUTES = ['dashboard', 'live', 'customers', 'onboarding', 'repeat', 'payments', 'sales', 'invoices', 'pipeline', 'tasks', 'products', 'settings'];
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

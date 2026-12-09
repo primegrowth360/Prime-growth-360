@@ -64,7 +64,12 @@
     var tasks = [['Task', 'Customer', 'Due', 'Priority', 'Done']];
     db.tasks.forEach(function (t) { tasks.push([t.title, cname[t.customerId] || '', t.due || '', t.priority || '', t.done ? 'Yes' : 'No']); });
 
-    return { Customers: customers, Payments: payments, Invoices: invoices, 'Daily Sales': daily, Onboarding: onboarding, Deals: deals, Tasks: tasks };
+    var leads = [['Name', 'Company', 'Phone', 'Email', 'City', 'Source', 'Status', 'Added on', 'Notes']];
+    db.customers.filter(function (c) { return c.type === 'Lead'; })
+      .sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); })
+      .forEach(function (c) { leads.push([c.name, c.company || '', c.phone || '', c.email || '', c.city || '', c.source || '', 'Lead', String(c.createdAt || '').slice(0, 10), c.notes || '']); });
+
+    return { Customers: customers, Leads: leads, Payments: payments, Invoices: invoices, 'Daily Sales': daily, Onboarding: onboarding, Deals: deals, Tasks: tasks };
   }
 
   /** Apps Script the owner pastes into Extensions → Apps Script of their sheet. */
@@ -207,13 +212,28 @@
         var have = titlesFrom(payload);
         if (!have) {
           // Unknown reply shape: add each tab on its own and ignore "already exists".
+          var inbox = [INBOX.payments, INBOX.leads].reduce(function (chain, n, i) {
+            // a new inbox tab gets its header; an existing one (add fails) is left untouched
+            return chain.then(function () {
+              return call('update_spreadsheet', { spreadsheetId: id, requests: [{ addSheet: { properties: { title: n, index: i } } }] })
+                .then(function () { return call('update_values', { spreadsheetId: id, range: quoteSheet(n) + '!A1', values: [INBOX_HEAD[n]] }); }, function () {});
+            });
+          }, Promise.resolve());
           return names.reduce(function (chain, n) {
             return chain.then(function () { return call('update_spreadsheet', { spreadsheetId: id, requests: [{ addSheet: { properties: { title: n } } }] }).catch(function () {}); });
-          }, Promise.resolve()).then(function () { return {}; });
+          }, inbox).then(function () { return {}; });
         }
         var missing = names.filter(function (n) { return !(n in have); });
-        if (!missing.length) return have;
-        return call('update_spreadsheet', { spreadsheetId: id, requests: missing.map(function (n) { return { addSheet: { properties: { title: n } } }; }) })
+        var inboxMissing = [INBOX.payments, INBOX.leads].filter(function (n) { return !(n in have); });
+        if (!missing.length && !inboxMissing.length) return have;
+        var reqs = inboxMissing.map(function (n, i) { return { addSheet: { properties: { title: n, index: i } } }; })
+          .concat(missing.map(function (n) { return { addSheet: { properties: { title: n } } }; }));
+        return call('update_spreadsheet', { spreadsheetId: id, requests: reqs })
+          .then(function () {
+            return inboxMissing.reduce(function (chain, n) {
+              return chain.then(function () { return call('update_values', { spreadsheetId: id, range: quoteSheet(n) + '!A1', values: [INBOX_HEAD[n]] }); });
+            }, Promise.resolve());
+          })
           .then(function () { return call('get_spreadsheet', { spreadsheetId: id, fields: fields }); })
           .then(function (p2) { return titlesFrom(p2) || have; });
       }).then(function (ids) {
@@ -230,6 +250,11 @@
             reqs.push({ repeatCell: { range: { sheetId: ids[n], startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, foregroundColorStyle: { rgbColor: { red: 1, green: 1, blue: 1 } } }, backgroundColorStyle: { rgbColor: { red: 0.043, green: 0.18, blue: 0.133 } } } }, fields: 'userEnteredFormat(textFormat,backgroundColorStyle)' } });
             reqs.push({ updateSheetProperties: { properties: { sheetId: ids[n], gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } });
           });
+          [INBOX.payments, INBOX.leads].forEach(function (n) {
+            if (ids[n] == null) return;
+            reqs.push({ repeatCell: { range: { sheetId: ids[n], startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, foregroundColorStyle: { rgbColor: { red: 1, green: 1, blue: 1 } } }, backgroundColorStyle: { rgbColor: { red: 1, green: 0.416, blue: 0.239 } } } }, fields: 'userEnteredFormat(textFormat,backgroundColorStyle)' } });
+            reqs.push({ updateSheetProperties: { properties: { sheetId: ids[n], gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } });
+          });
           return reqs.length ? call('update_spreadsheet', { spreadsheetId: id, requests: reqs }).catch(function () {}) : null;
         });
       }).then(function () { return { ok: true, counts: counts, via: 'connector' }; }, function (e) { throw friendly(e); });
@@ -238,6 +263,13 @@
 
   /* ---------- Reading new rows typed into the sheet (sheet → app) ---------- */
   var MODES = ['UPI', 'Cash', 'Bank Transfer', 'Cheque', 'Card', 'Other'];
+  // Inbox tabs: the owner types new rows here. The app never rewrites them; it only
+  // clears the rows it has saved, so a row typed during a sync cannot be lost.
+  var INBOX = { payments: 'New Payments', leads: 'New Leads' };
+  var INBOX_HEAD = {
+    'New Payments': ['Date', 'Customer', 'Amount', 'Mode', 'Reference', 'Invoice', 'Note'],
+    'New Leads': ['Name', 'Phone', 'Company', 'City', 'Source', 'Notes'],
+  };
   var ALIASES = {
     name: ['name', 'customer name', 'party', 'party name', 'client', 'client name'],
     company: ['company', 'firm', 'business'],
@@ -245,6 +277,7 @@
     email: ['email', 'e-mail', 'mail'],
     city: ['city', 'town', 'location'],
     type: ['type'], source: ['source', 'lead source'], tags: ['tags'], notes: ['notes', 'note', 'remarks'],
+    added: ['added on', 'date', 'lead date', 'created', 'created on'],
     date: ['date', 'payment date', 'paid on'],
     customer: ['customer', 'customer name', 'party', 'party name', 'client', 'name'],
     invoice: ['invoice', 'invoice no', 'invoice number', 'bill', 'bill no'],
@@ -299,7 +332,7 @@
    */
   function planImport(db, tables, now) {
     now = now || new Date().toISOString();
-    var plan = { customers: [], payments: [], skipped: 0 };
+    var plan = { customers: [], payments: [], skipped: 0, consumed: {} };
     var byName = {}, byPhone = {}, byLabel = {};
     function index(c) {
       byName[c.name.trim().toLowerCase()] = c.id;
@@ -322,34 +355,44 @@
       return c.id;
     }
 
-    var ct = tables.Customers || [];
-    if (ct.length > 1) {
-      var ci = headerIndex(ct[0], ['name', 'company', 'phone', 'email', 'city', 'type', 'source', 'tags', 'notes']);
-      ct.slice(1).forEach(function (r) {
+    function consume(tab, i) { if (!tab) return; (plan.consumed[tab] = plan.consumed[tab] || []).push(i + 2); }
+    function contacts(rows, forceLead, inbox) {
+      if (!rows || rows.length < 2) return;
+      var ci = headerIndex(rows[0], ['name', 'company', 'phone', 'email', 'city', 'type', 'source', 'tags', 'notes', 'added']);
+      rows.slice(1).forEach(function (r, i) {
         var name = cell(r, ci.name);
         if (!name) return;
+        consume(inbox, i);
         if (findCustomer(name, cell(r, ci.phone))) return;
         var f = { name: name, company: cell(r, ci.company), phone: cell(r, ci.phone), email: cell(r, ci.email), city: cell(r, ci.city), tags: cell(r, ci.tags), notes: cell(r, ci.notes) };
-        if (cell(r, ci.type)) f.type = cell(r, ci.type);
+        if (forceLead) f.type = 'Lead';
+        else if (cell(r, ci.type)) f.type = cell(r, ci.type);
         if (cell(r, ci.source)) f.source = cell(r, ci.source);
+        var day = dateCandidates(ci.added >= 0 ? r[ci.added] : '')[0];
+        if (day && day <= now.slice(0, 10)) f.createdAt = day === now.slice(0, 10) ? now : day + 'T12:00:00.000Z';
         addCustomer(f);
       });
     }
+    contacts(tables.Customers, false);
+    contacts(tables.Leads, true);
+    contacts(tables[INBOX.leads], true, INBOX.leads);
 
-    var pt = tables.Payments || [];
-    if (pt.length > 1) {
+    var invByNo = {};
+    db.invoices.forEach(function (i) { invByNo[String(i.number).toLowerCase()] = i; });
+    var seen = {};
+    function key(date, cid, amt, ref) { return date + '|' + cid + '|' + U.round2(amt) + '|' + String(ref || '').trim().toLowerCase(); }
+    db.payments.forEach(function (p) { seen[key(p.date, p.customerId, p.amount, p.reference)] = 1; });
+    function payRows(pt, inbox) {
+      if (!pt || pt.length < 2) return;
       var pi = headerIndex(pt[0], ['date', 'customer', 'invoice', 'amount', 'mode', 'reference', 'note']);
-      var invByNo = {};
-      db.invoices.forEach(function (i) { invByNo[String(i.number).toLowerCase()] = i; });
-      var seen = {};
-      function key(date, cid, amt, ref) { return date + '|' + cid + '|' + U.round2(amt) + '|' + String(ref || '').trim().toLowerCase(); }
-      db.payments.forEach(function (p) { seen[key(p.date, p.customerId, p.amount, p.reference)] = 1; });
-      pt.slice(1).forEach(function (r) {
+      pt.slice(1).forEach(function (r, i) {
         var dates = dateCandidates(pi.date >= 0 ? r[pi.date] : '');
         var amt = amountOf(pi.amount >= 0 ? r[pi.amount] : '');
         var label = cell(r, pi.customer);
         if (!label && !(amt > 0) && !dates.length) return; // empty row
+        if (inbox && !dates.length && !cell(r, pi.date)) dates = [now.slice(0, 10)]; // blank date in the inbox means today
         if (!dates.length || !(amt > 0) || !label) { plan.skipped++; return; }
+        consume(inbox, i);
         var inv = invByNo[cell(r, pi.invoice).toLowerCase()] || null;
         var cid = findCustomer(label) || (inv && inv.customerId) || addCustomer({ name: label.replace(/\s*\(.*\)\s*$/, '') || label });
         var ref = cell(r, pi.reference);
@@ -360,6 +403,8 @@
         plan.payments.push({ id: U.uid(), date: dates[0], customerId: cid, invoiceId: inv && inv.customerId === cid ? inv.id : '', amount: U.round2(amt), mode: mode, reference: ref, note: cell(r, pi.note) || 'From Google Sheet', createdAt: now, updatedAt: now });
       });
     }
+    payRows(tables.Payments);
+    payRows(tables[INBOX.payments], INBOX.payments);
     return plan;
   }
 
@@ -374,7 +419,7 @@
   function pullConnector(db, spreadsheetId) {
     return connector().then(function (mcp) {
       var id = sheetIdFrom(spreadsheetId);
-      if (!mcp || !id) return { customers: [], payments: [], skipped: 0 };
+      if (!mcp || !id) return { customers: [], payments: [], skipped: 0, consumed: {} };
       function read(tab) {
         return mcp.callTool(SERVER, 'get_values', { spreadsheetId: id, range: quoteSheet(tab) + '!A1:Z5000' }, { cache: false })
           .then(function (r) { return valuesFrom(r && r.payload); }, function (e) {
@@ -382,9 +427,25 @@
             throw friendly(e);
           });
       }
-      return read('Customers').then(function (c) {
-        return read('Payments').then(function (p) { return planImport(db, { Customers: c, Payments: p }); });
-      });
+      var got = {};
+      return ['Customers', 'Leads', 'Payments', INBOX.payments, INBOX.leads].reduce(function (chain, tab) {
+        return chain.then(function () { return read(tab).then(function (v) { got[tab] = v; }); });
+      }, Promise.resolve()).then(function () { return planImport(db, got); });
+    });
+  }
+
+  /** After the app has saved imported rows, blank exactly those rows in the inbox tabs. */
+  function clearConsumed(spreadsheetId, consumed) {
+    var id = sheetIdFrom(spreadsheetId);
+    var ranges = [];
+    Object.keys(consumed || {}).forEach(function (tab) {
+      if (tab !== INBOX.payments && tab !== INBOX.leads) return;
+      consumed[tab].forEach(function (row) { ranges.push(quoteSheet(tab) + '!A' + row + ':Z' + row); });
+    });
+    if (!id || !ranges.length) return Promise.resolve(0);
+    return connector().then(function (mcp) {
+      if (!mcp) return 0;
+      return mcp.callTool(SERVER, 'batch_clear_values', { spreadsheetId: id, ranges: ranges }, { cache: false }).then(function () { return ranges.length; }, function (e) { throw friendly(e); });
     });
   }
 
@@ -397,7 +458,7 @@
 
   function linked(s) { return !!(sheetIdFrom(s.sheetId) || validUrl(s.sheetsUrl)); }
 
-  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows, planImport: planImport, pullConnector: pullConnector, dateCandidates: dateCandidates };
+  var api = { buildTables: buildTables, appsScript: appsScript, validUrl: validUrl, sync: sync, sheetIdFrom: sheetIdFrom, syncConnector: syncConnector, syncAny: syncAny, linked: linked, connector: connector, SERVER: SERVER, TOOLS: TOOLS, cleanRows: cleanRows, planImport: planImport, pullConnector: pullConnector, dateCandidates: dateCandidates, clearConsumed: clearConsumed, INBOX: INBOX, INBOX_HEAD: INBOX_HEAD };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CRM = root.CRM || {};
   root.CRM.sheets = api;
