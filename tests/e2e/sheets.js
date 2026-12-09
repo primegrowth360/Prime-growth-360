@@ -65,8 +65,10 @@ function fakeConnector() {
   });
   await page.click('[data-sync="1"]');
   await page.waitForFunction((n) => CRM.store.list('payments').length === n + 1, before.p, { timeout: 10000 });
-  await page.waitForFunction(() => /From your Google Sheet/.test((document.querySelector('.toast') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
-  const toast = await page.textContent('.toast');
+  // toasts stack, so look at all of them
+  const toastText = () => Array.from(document.querySelectorAll('.toast')).map((t) => t.textContent).join(' | ');
+  await page.waitForFunction((f) => /From your Google Sheet/.test(new Function('return (' + f + ')()')()), toastText.toString(), { timeout: 10000 }).catch(() => {});
+  const toast = await page.evaluate(toastText);
   if (!/2 new customers and 1 new payment added/.test(toast)) problems.push('toast: ' + toast);
   const got = await page.evaluate(() => {
     const p = CRM.store.list('payments').find((x) => x.reference === 'UTR777');
