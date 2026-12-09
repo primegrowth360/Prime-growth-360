@@ -204,7 +204,13 @@
       var fields = ['sheets.properties.title', 'sheets.properties.sheetId'];
 
       return call('get_spreadsheet', { spreadsheetId: id, fields: fields }).then(function (payload) {
-        var have = titlesFrom(payload) || {};
+        var have = titlesFrom(payload);
+        if (!have) {
+          // Unknown reply shape: add each tab on its own and ignore "already exists".
+          return names.reduce(function (chain, n) {
+            return chain.then(function () { return call('update_spreadsheet', { spreadsheetId: id, requests: [{ addSheet: { properties: { title: n } } }] }).catch(function () {}); });
+          }, Promise.resolve()).then(function () { return {}; });
+        }
         var missing = names.filter(function (n) { return !(n in have); });
         if (!missing.length) return have;
         return call('update_spreadsheet', { spreadsheetId: id, requests: missing.map(function (n) { return { addSheet: { properties: { title: n } } }; }) })

@@ -97,3 +97,14 @@ test('syncConnector explains connector errors in plain words', async () => {
   await assert.rejects(fresh.syncConnector(db, '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'), /Settings → Connectors/);
   delete globalThis.claude;
 });
+
+test('syncConnector still writes when the spreadsheet reply has an unexpected shape', async () => {
+  delete require.cache[require.resolve('../js/sheets.js')];
+  const calls = [];
+  globalThis.claude = { use: () => Promise.resolve({ callTool: (srv, tool, input) => { calls.push(tool); if (tool === 'update_spreadsheet' && input.requests[0].addSheet && input.requests[0].addSheet.properties.title === 'Customers') return Promise.reject({ code: 'tool_error', message: 'already exists' }); return Promise.resolve({ payload: 'ok' }); } }) };
+  const fresh = require('../js/sheets.js');
+  const out = await fresh.syncConnector(db, '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789');
+  assert.equal(out.ok, true);
+  assert.equal(calls.filter((t) => t === 'update_values').length, 8);
+  delete globalThis.claude;
+});
