@@ -264,7 +264,15 @@
     41273,
     44054,
     41205,
-    30009
+    30009,
+    5078,
+    4863,
+    4891,
+    50117,
+    50405,
+    1818,
+    4813,
+    10443
   ],
   "used_wikimedia_images": [
     "-shopkeeper (32447228825).jpg",
@@ -689,12 +697,48 @@
       "pin:8417268dd62d505a2c027923a3ea3b01",
       "pin:378bf1f6b66111bf58eb26e4b5568972",
       "pin:69373b8b4ed9e6db4caf24c51e8bba97"
+    ],
+    "dr_rishi_testimonial_reel": [
+      5078,
+      4863,
+      4891,
+      50117,
+      50405,
+      1818,
+      4813,
+      10443,
+      "pin:204b2c5e4b591d360486f31a8d5570e1",
+      "pin:70895d0ffb161f2436a84572c944ea08",
+      "pin:4f33b8a64bc85c19f1c7f67f862e82e5",
+      "pin:cba4c229b65e4ed94330c91ec1898065",
+      "pin:b9511afba1332f58a7df82cd04c041dc",
+      "pin:c6c92c8d7166d6e10908419d83eedd92",
+      "pin:5752b3ea40c44d90e2f35a280084539e",
+      "pin:7d85f39a95f5c64458ef46988993e56a",
+      "pin:0a5d935261ce6063e23b7ec29e2e5c42",
+      "pin:71e898253bbffe2be334fdf7df632a0f",
+      "pin:2ea934abdd8ce4935ceda5ae17c2efd6",
+      "pin:bd8089a0f96a23e870a24d28e957d1d8",
+      "pin:6442e371d8be05978b121141a42adeb0"
     ]
   },
   "used_pinterest_ids": [
     "pin:732c1a516124b243dc837ec95d8c36fe",
     "pin:8417268dd62d505a2c027923a3ea3b01",
     "pin:378bf1f6b66111bf58eb26e4b5568972",
-    "pin:69373b8b4ed9e6db4caf24c51e8bba97"
+    "pin:69373b8b4ed9e6db4caf24c51e8bba97",
+    "pin:204b2c5e4b591d360486f31a8d5570e1",
+    "pin:70895d0ffb161f2436a84572c944ea08",
+    "pin:4f33b8a64bc85c19f1c7f67f862e82e5",
+    "pin:cba4c229b65e4ed94330c91ec1898065",
+    "pin:b9511afba1332f58a7df82cd04c041dc",
+    "pin:c6c92c8d7166d6e10908419d83eedd92",
+    "pin:5752b3ea40c44d90e2f35a280084539e",
+    "pin:7d85f39a95f5c64458ef46988993e56a",
+    "pin:0a5d935261ce6063e23b7ec29e2e5c42",
+    "pin:71e898253bbffe2be334fdf7df632a0f",
+    "pin:2ea934abdd8ce4935ceda5ae17c2efd6",
+    "pin:bd8089a0f96a23e870a24d28e957d1d8",
+    "pin:6442e371d8be05978b121141a42adeb0"
   ]
 }
