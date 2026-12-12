@@ -94,7 +94,12 @@ This is a study of all the user's editing skills, built over many past chats: 30
 - **In the claude.ai sandbox:**
   - Hugging Face is often blocked; use sherpa-onnx Whisper from GitHub releases.
   - Pexels and Pixabay are reached through the built-in browser.
-  - Never use Pinterest images.
+  - Pinterest is for ideas and reference only. Its clips are mostly re-uploads with no licence, so never put them in a reel.
+- **B-roll never repeats:**
+  - No clip or photo is used twice in one reel, not even in the end card or a blurred backdrop.
+  - No clip from an earlier reel is used again. Keep a log of the ids used (for example `broll_used.json`) and skip them while searching.
+  - If nothing new fits a line, search wider (a synonym, the emotion, the place). If still nothing fits, tell the user which line has no fresh clip. Never reuse quietly.
+  - The user's own footage is not B-roll and can appear as needed.
 - **Cut-out quality:** use a guided-filter matte refine at full resolution. Check the hair at 100 % in a still. A "torn" ribbon or graphic means a hole in the matte.
 - **Music already in the clip:**
   - Sign: the quiet parts stay above -20 dB and there are tonal lines.
