@@ -169,15 +169,16 @@ def captions(cv, t):
 SEG = [
     (0.00, 3.565, "S", dict(z=1.0, z2=1.08)),
     (3.565, 5.365, "S", dict(z=1.1)),
-    (5.365, 8.015, "B", dict(id=41344)),     # વતન આઈસ પોપ્સ
-    (8.015, 10.545, "B", dict(id=1673)),     # મેન્યુફેક્ચરિંગ
-    (10.545, 13.14, "S", dict(z=1.0, z2=1.06)),
+    (5.365, 8.015, "B", dict(id="732c1a")),  # વતન આઈસ પોપ્સ (Pinterest: popsicle line)
+    (8.015, 10.545, "B", dict(id="841726")),  # મેન્યુફેક્ચરિંગ (Pinterest: filling popsicle moulds)
+    (10.545, 11.69, "S", dict(z=1.0, z2=1.04)),
+    (11.69, 13.14, "B", dict(id="378bf1")),  # રીલ્સ ઉતારી (Pinterest: filming with phone)
     (13.14, 15.435, "B", dict(id=25585)),    # રીલ્સ એડિટ નહોતી આવડતી
     (15.435, 17.4, "S", dict(z=1.08)),
     (17.4, 20.045, "B", dict(id=25575)),     # ગમતી નહોતી
     (20.045, 21.935, "B", dict(id=4537)),    # ફ્રેન્ડ
     (21.935, 24.895, "S", dict(z=1.05, z2=1.13)),
-    (24.895, 27.645, "B", dict(id=50610)),   # સોફ્ટવેર
+    (24.895, 27.645, "B", dict(id="69373b")),  # સોફ્ટવેર (Pinterest: editing app)
     (27.645, 30.845, "S", dict(z=1.0)),
     (30.845, 32.85, "B", dict(id=41273)),    # જૂનું એડિટિંગ
     (32.85, 35.235, "S", dict(z=1.1, z2=1.15)),
@@ -192,7 +193,7 @@ SEG = [(TM(snap(a)), TM(snap(b)), k, p, a, b) for a, b, k, p in SEG]; SEG[0] = (
 _ids = [p["id"] for *_, k, p, _a, _b in [(s[0], s[1], s[2], s[3], s[4], s[5]) for s in SEG] if "id" in p]
 _LOG = json.load(open("/home/user/Prime-growth-360/.claude/skills/unique-broll/broll_used.json"))
 assert len(_ids) == len(set(_ids)), "duplicate B-roll"
-assert not (set(_ids) & (set(map(int, _LOG["used_mixkit_video_ids"])) - set(_LOG["by_reel"].get("vatan_ice_pops_testimonial_reel", [])))), "B-roll already used"
+assert not (set(_ids) & (set(_LOG["used_mixkit_video_ids"]) - set(_LOG["by_reel"].get("vatan_ice_pops_testimonial_reel", [])))), "B-roll already used"
 
 def seg_at(t):
     for i, s in enumerate(SEG):
