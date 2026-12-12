@@ -180,7 +180,8 @@ SEG = [
     (13.02, 15.29, "S", dict(z=1.0, z2=1.05)),
     (15.29, 18.89, "B", dict(id="70895d")),       # એડિટિંગ નહોતું આવડતું
     (18.89, 21.20, "S", dict(z=1.1)),
-    (21.20, 23.30, "B", dict(id="4f33b8")),       # પેશન્ટ થ્રુ: doctor at desk
+    (21.20, 22.19, "B", dict(id="4f33b8")),       # પેશન્ટ થ્રુ: doctor at desk
+    (22.19, 23.30, "I", dict(fy=0.30)),           # પ્રાઈમ ગ્રોથ 360 → Instagram page (header)
     (23.30, 25.71, "S", dict(z=1.0, z2=1.08)),    # પ્રાઈમ ગ્રોથ 360 નો કોન્ટેક્ટ
     (25.71, 28.32, "B", dict(id="cba4c2")),       # વાત કરી
     (28.32, 30.61, "S", dict(z=1.06)),
@@ -197,18 +198,19 @@ SEG = [
     (57.00, 61.00, "B", dict(id=50405)),          # ચારથી પાંચ રીલ્સ બનાવી
     (61.00, 64.00, "S", dict(z=1.0, z2=1.05)),
     (64.00, 66.60, "B", dict(id="0a5d93")),       # વિડિયો મોકલું છું
-    (66.60, 69.00, "S", dict(z=1.1)),
+    (66.60, 69.00, "I", dict(fy=0.48)),           # પ્રાઈમ ગ્રોથ 360 તરફથી ગાઇડ → page (bio)
     (69.00, 71.57, "B", dict(id="71e898")),       # ગાઇડ કરવામાં આવે
     (71.57, 73.20, "S", dict(z=1.0)),
     (73.20, 77.73, "B", dict(id="2ea934")),       # ગુજરાતી ફોન્ટ / પ્રોમ્પ્ટ
     (77.73, 80.00, "B", dict(id="bd8089")),       # ક્વેશ્ચન્સ
-    (80.00, 82.78, "S", dict(z=1.0, z2=1.05)),
-    (82.78, 85.68, "S", dict(z=1.12)),
+    (80.00, 81.95, "S", dict(z=1.0, z2=1.05)),
+    (81.95, 84.45, "I", dict(fy=0.62)),           # એ પણ પ્રાઈમ ગ્રોથ 360 → page (highlights)
+    (84.45, 85.68, "S", dict(z=1.12)),
     (85.68, 88.20, "B", dict(id=1818)),           # તરત રિપ્લાય
     (88.20, 91.83, "S", dict(z=1.0, z2=1.06)),
     (91.83, 93.54, "B", dict(id="6442e3")),       # આશા છે
     (93.54, 96.58, "S", dict(z=1.08, z2=1.13)),   # રેકમેન્ડ
-    (96.58, 100.72, "B", dict(id=4813)),          # કોન્ટેક્ટ કરો
+    (96.58, 100.72, "I", dict(fy=0.40, full=True)),  # પ્રાઈમ ગ્રોથ 360 નો કોન્ટેક્ટ કરો → whole page
     (100.72, 103.19, "B", dict(id=10443)),        # બેસ્ટ એડિટિંગ શીખવા
     (103.19, 104.81, "S", dict(z=1.0, z2=1.05)),
     (104.81, 105.78, "S", dict(z=1.12)),          # થેન્ક યુ
@@ -221,9 +223,33 @@ SEG = [(TM(a), TM(b), k, p, a, b) for a, b, k, p in SEG]; SEG[0] = (0.0,) + SEG[
 _ids = [p["id"] for *_, k, p, _a, _b in [(s[0], s[1], s[2], s[3], s[4], s[5]) for s in SEG] if "id" in p]
 _LOG = json.load(open("/home/user/Prime-growth-360/.claude/skills/unique-broll/broll_used.json"))
 assert len(_ids) == len(set(_ids)), "duplicate B-roll"
-assert not (set(map(str, _ids)) & set(map(str, _LOG["used_mixkit_video_ids"] + [x[4:10] for x in _LOG.get("used_pinterest_ids", [])])))
+_OWN = set(str(x)[4:10] if str(x).startswith("pin:") else str(x) for x in _LOG["by_reel"].get("dr_rishi_testimonial_reel", []))
+assert not ((set(map(str, _ids)) & set(map(str, _LOG["used_mixkit_video_ids"] + [x[4:10] for x in _LOG.get("used_pinterest_ids", [])]))) - _OWN), "B-roll already used"
 assert True or not (set(_ids) & (set(_LOG["used_mixkit_video_ids"]) - set(_LOG["by_reel"].get("dr_rishi_testimonial_reel", [])))), "B-roll already used"
 
+# ---- Prime Growth 360 Instagram page (user's own screenshot) ----
+_IG = cv2.imread(os.path.join(WD, "ig.jpg"))[:, :, ::-1].astype(np.float32)
+_IGC = np.concatenate([_IG[111:1000], _IG[1418:1720]])   # header + bio, then highlights (owner-only dashboard/edit buttons cut out)
+_IGBG = cv2.GaussianBlur(cv2.resize(_IG[:, :, :], (W, H)), (0, 0), 30) * 0.45
+def _rr_mask(h, w, r):
+    m = np.ones((h, w), np.float32); 
+    for (cy, cx) in ((r, r), (r, w - r), (h - r, r), (h - r, w - r)):
+        yy, xx = np.ogrid[:h, :w]; q = ((yy < r) if cy == r else (yy >= h - r)) & ((xx < r) if cx == r else (xx >= w - r))
+        m[q & ((yy - cy) ** 2 + (xx - cx) ** 2 > r * r)] = 0
+    return cv2.GaussianBlur(m, (0, 0), 1.2)[..., None]
+def igpage(lt, dur, p):
+    cv = _IGBG.copy(); prog = ease(lt / max(dur, 0.1))
+    z = (1.0 if p.get("full") else 1.03) + 0.05 * prog          # gentle push-in, card stays centred above the captions
+    cw = 1000 * z; card = cv2.resize(_IGC, (int(cw), int(cw * _IGC.shape[0] / _IGC.shape[1])), interpolation=cv2.INTER_AREA)
+    ch, cwz = card.shape[:2]; top = int(780 - ch / 2); x0 = (W - cwz) // 2
+    m = _rr_mask(ch, cwz, 42)
+    sh = np.zeros((H, W), np.float32); y0c, y1c = max(0, top + 18), min(H, top + ch + 18); xa, xb = max(0, x0), min(W, x0 + cwz)
+    sh[y0c:y1c, xa:xb] = 1; sh = cv2.GaussianBlur(sh, (0, 0), 25)[..., None] * 0.6
+    cv = cv * (1 - sh)
+    ya, yb = max(0, top), min(H, top + ch)
+    cs = card[ya - top:yb - top, xa - x0:xb - x0]; ms = m[ya - top:yb - top, xa - x0:xb - x0]
+    cv[ya:yb, xa:xb] = cv[ya:yb, xa:xb] * (1 - ms) + cs * ms
+    return cv
 def seg_at(t):
     for i, s in enumerate(SEG):
         if s[0] <= t < s[1]: return i, s
@@ -247,6 +273,8 @@ def render(t):
     if kind == "S":
         z = p["z"] + (p.get("z2", p["z"]) - p["z"]) * ease(prog)
         cv = speaker(t, z)
+    elif kind == "I":
+        cv = igpage(lt, b - a, p)
     else:
         cv = broll(p["id"], lt, b - a)
     # subtle cinematic cut: 5-frame soft dip + tiny settle-zoom at the start of each segment
@@ -264,7 +292,7 @@ if __name__ == "__main__":
     if MODE == "qc":
         print(f"END {END:.2f}s  segments {len(SEG)}  captions {len(CAPS)}")
         for a, b, toks, s, lines in CAPS:
-            segk = [x for x in SEG if x[0] <= a + 0.01 < x[1]]; vis = (f"B-roll v{segk[0][3]['id']}" if segk and segk[0][2] == "B" else "speaker")
+            segk = [x for x in SEG if x[0] <= a + 0.01 < x[1]]; vis = (f"B-roll v{segk[0][3]['id']}" if segk and segk[0][2] == "B" else ("IG PAGE" if segk and segk[0][2] == "I" else "speaker"))
             print(f"{a:6.2f}-{b:6.2f}  src {s:5.2f}  {' / '.join(l.replace('*','') for l in lines):40s} | {vis}")
     elif MODE == "stills":
         os.makedirs(os.path.join(WD, "st35"), exist_ok=True)
