@@ -7,7 +7,7 @@ from scipy.signal import fftconvolve
 WD='c33'; sr=44100; rng=np.random.default_rng(3122)
 src=open('scripts/style31.py').read()
 exec(src[src.index('TMAP ='):src.index('END =')])
-END=round(TM(99.0),2)
+END=round(TM(99.0),2)+3.2
 exec(src[src.index('# speech activity'):src.index('CAPS = []')])
 exec(src[src.index('SEG = ['):src.index('_ids =')])
 def lp(x,f): return sosfilt(butter(2,f,'low',fs=sr,output='sos'),x)

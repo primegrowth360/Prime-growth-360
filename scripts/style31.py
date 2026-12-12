@@ -23,7 +23,7 @@ def SRC(t):
     for s0, s1, o in TMAP:
         if t < o + (s1 - s0): return s0 + max(0.0, t - o)
     return TMAP[-1][1]
-END = round(TM(99.0), 2)
+END_SPEECH = round(TM(99.0), 2); CTA_LEN = 3.2; END = round(END_SPEECH + CTA_LEN, 2)
 def clamp(x, a=0., b=1.): return max(a, min(b, x))
 def ease(x): x = clamp(x); return x * x * (3 - 2 * x)
 def eout(x): x = clamp(x); return 1 - (1 - x) ** 3
@@ -199,7 +199,21 @@ def seg_at(t):
     for i, s in enumerate(SEG):
         if s[0] <= t < s[1]: return i, s
     return len(SEG) - 1, SEG[-1]
+CTA_LINES = [(["*CONNECT* ON"], 112, 610), (["84603 72867"], 150, 830), (["88662 14723"], 150, 1020),
+             (["*ONLY SERIOUS*"], 104, 1290), (["BUSINESS OWNERS"], 104, 1420)]
+def cta(t):
+    lt = t - END_SPEECH
+    bg = speaker(END_SPEECH - 0.05, 1.08); bg = cv2.GaussianBlur(bg, (0, 0), 18) * 0.42
+    cv = bg
+    for k, (lines, size, y) in enumerate(CTA_LINES):
+        q = eout((lt - 0.12 * k) / 0.28)
+        if q <= 0: continue
+        im = line_img(_tok(lines[0]), size); sc = 0.85 + 0.15 * q
+        for layer in (0, 1): blit(cv, im[layer], W / 2, y, sc * min(1.0, 1000 / im[0].shape[1]), q)
+    if lt < 0.12: cv = cv * (0.75 + 0.25 * lt / 0.12)
+    return cv
 def render(t):
+    if t >= END_SPEECH: return cta(t)
     i, (a, b, kind, p, _, _) = seg_at(t); lt = t - a; prog = lt / max(b - a, 1e-3)
     if kind == "S":
         z = p["z"] + (p.get("z2", p["z"]) - p["z"]) * ease(prog)
@@ -227,6 +241,12 @@ if __name__ == "__main__":
         os.makedirs(os.path.join(WD, "st31"), exist_ok=True)
         for x in sys.argv[3].split(","):
             t = float(x); cv2.imwrite(os.path.join(WD, "st31", f"{t:06.2f}.jpg"), frame(t)[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 88])
+    elif MODE == "tail":
+        a, b = int(round(END_SPEECH * FPS)), int(round(END * FPS))
+        pp = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
+                               "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", os.path.join(WD, "ch31", "c4.mp4")], stdin=subprocess.PIPE)
+        for f in range(a, b): pp.stdin.write(frame(f / FPS).tobytes())
+        pp.stdin.close(); pp.wait(); print("tail", a, b, flush=True)
     elif MODE == "chunk":
         i, n = int(sys.argv[3]), int(sys.argv[4]); total = int(round(END * FPS)); a, b = total * i // n, total * (i + 1) // n
         os.makedirs(os.path.join(WD, "ch31"), exist_ok=True)
