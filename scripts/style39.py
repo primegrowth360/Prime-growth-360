@@ -340,7 +340,7 @@ def content(i, t):
         return grade(cv2.resize(f, (W, H), interpolation=cv2.INTER_CUBIC))
     if kind == "I": return igpage(lt, b - a, p)
     return broll(p["id"], lt, b - a)
-TR = 0.32
+TR = 0.62
 def zoomc(img, z):
     if abs(z - 1) < 1e-3: return img
     M = cv2.getRotationMatrix2D((W / 2, H / 2), 0, z); return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
@@ -361,7 +361,12 @@ def render(t):
     cv = content(i, t)
     if i > 0 and lt < TR:                       # smooth transition: crossfade + gentle zoom settle
         q = ease(lt / TR); prev = content(i - 1, t)
-        cv = zoomc(prev, 1.0 + 0.04 * q) * (1 - q) + zoomc(cv, 1.05 - 0.05 * q) * q
+        cv = zoomc(prev, 1.0 + 0.06 * q) * (1 - q) + zoomc(cv, 1.06 - 0.06 * q) * q
+        m = np.sin(np.pi * q)                   # soft blur + warm light bloom at the middle of the dissolve
+        if m > 0.05:
+            k = int(2 * round(9 * m) + 1); bl = cv2.GaussianBlur(cv, (k, k), 0)
+            cv = cv * (1 - 0.6 * m) + bl * (0.6 * m)
+            cv = np.clip(cv + m * 0.10 * np.array([255, 225, 190], np.float32), 0, 255)
     cv = trailer_grade(cv)
     captions(cv, t)
     return cv

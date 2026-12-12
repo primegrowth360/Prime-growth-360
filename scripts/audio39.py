@@ -56,7 +56,7 @@ for st in (0.0,TM(37.3),TM(57.38),TM(88.0),TM(120.31)): put(mus,nz(braam()),st,.
 mus=lp(mus,7000)
 e=np.sqrt(np.maximum(fftconvolve(voice**2,np.ones(2205)/2205,'same'),0)); act=(e>0.01).astype(float)
 act=fftconvolve(act,np.ones(int(.3*sr))/int(.3*sr),'same')
-mus=nz(mus)*(0.17*(1-act)+0.075*act)
+mus=nz(mus)*(0.27*(1-act)+0.125*act)   # music clearly present, still under the voice
 # ---------- subtle SFX bank (each use is a different sound or a different pitch) ----------
 def s_whoosh(f0=500,L=.45):
     n,t=T(L); return bp(rng.standard_normal(n),f0,f0*6)*np.sin(np.pi*t/L)**2
