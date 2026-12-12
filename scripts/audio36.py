@@ -3,7 +3,7 @@ ducked under speech, and a subtle, different SFX on every cut (about every 2.5 s
 import numpy as np, soundfile as sf, json, os, re
 from scipy.signal import butter, sosfilt, resample_poly, fftconvolve
 from math import gcd
-WD='c36'; sr=44100; rng=np.random.default_rng(3535)
+WD='c36'; sr=44100; rng=np.random.default_rng(3636)
 src=open('scripts/style36.py').read()
 exec(src[src.index('TMAP ='):src.index('def clamp')])
 exec(src[src.index('CAPS_SRC = ['):src.index('CAP_Y =')])
@@ -19,8 +19,8 @@ v,vsr=sf.read(f'{WD}/vtight.wav',dtype='float32'); v=v.mean(1) if v.ndim>1 else 
 if vsr!=sr: g=gcd(sr,vsr); v=resample_poly(v,sr//g,vsr//g)
 v=v[int(0.04*sr):]; voice=np.zeros(N); voice[:min(N,len(v))]=v[:N]
 # ---------- music: Em - C - G - D, 102 BPM ----------
-bpm=102; beat=60/bpm; bar=4*beat
-chords=[(40,55,59,64,67),(36,55,60,64,67),(43,55,59,62,67),(38,54,57,62,66)]
+bpm=110; beat=60/bpm; bar=4*beat
+chords=[(45,57,60,64,69),(41,57,60,65,69),(48,55,60,64,67),(43,55,59,62,67)]
 mus=np.zeros(N)
 def keys(f,L):
     n,t=T(L); return sum(np.sin(2*np.pi*f*k*t)*np.exp(-t*(2.2+k))/k**1.4 for k in (1,2,3))*np.minimum(t/.005,1)
@@ -97,7 +97,7 @@ for a,b,kind,p,_,_ in SEG[1:]:
     x=nz(fn(j))*10**(db/20); put(sfx,x,a+off,1.0); log.append((round(a,2),name))
 put(sfx,nz(s_softhit(55))*10**(-22/20),END_SPEECH,1.0); put(sfx,nz(s_shimmer(2349))*10**(-30/20),END_SPEECH+0.1,1.0)
 fade=np.ones(N); fl=int(1.0*sr); fade[-fl:]=np.linspace(1,0,fl)
-mix=voice+sfx*fade   # no background music (client request)
+mix=voice+(mus+sfx)*fade
 mix=mix/np.abs(mix).max()*0.89
 sf.write(f'{WD}/mix36.wav',np.stack([mix,mix],1).astype(np.float32),sr)
 print('mix',round(N/sr,2),'sfx',len(log)+1); print(log)
