@@ -32,3 +32,10 @@ The user's standing rule: **"B-roll images and B-roll videos don't repeat. We ne
 ## Notes
 - Mixkit clip id = the number at the end of the clip URL slug (e.g. `...-46755/` → 46755).
 - Mixkit ids above ~100000 return 403 (not free) on this setup; pick older ids.
+
+
+## Pinterest B-roll (automatic)
+- Search + download: `python3 scripts/pin_broll.py OUT_DIR "keyword" "keyword" --n 6` (needs Pinterest hosts allowed in the environment).
+- It skips ids already in `used_pinterest_ids`, keeps only clips >= 1000 px tall and >= 4 s, and writes `OUT_DIR/sheet.jpg` + `found.json`.
+- Reject clips with watermarks, logos or big burned-in text; crop them out if possible.
+- After rendering, append each used clip as `pin:<hash>` to `used_pinterest_ids` and to `by_reel[<reel>]`.
