@@ -826,6 +826,20 @@
    "pin:d3a26090d25dcef3f887392c23c3ff36",
    "pin:5d83427dda36936a33ceb5c65e38ca3d",
    "pin:aab77c9f45e4a9dfa87ff4c662e80cee"
+  ],
+  "knee_pain_arthritis_reel": [
+   "pin:e141bc6930366a37d149665c49461e15",
+   "pin:cdb657c8cb95529897858e217519703f",
+   "pin:7b20edadb7d785fb1f1d3a331d26c34f",
+   "pin:79f80d5578a012e8ebf7c7b09312ef5c",
+   "pin:242dcd482324521065995d2ace9a6826",
+   "pin:81d1f348a7e13df9006de12dda74f7ee",
+   "pin:41853fc11917df8e98bc3a515359a9fb",
+   "pin:2e07df1599865bce10b5e3cb9ae3ac50",
+   "pin:e4ef59ef57c95913343b5ac397fbbe3a",
+   "pin:86e4ea38fc2e6da0c3efc889b1b99ed9",
+   "pin:1090c733765c5a9ddfa44110e5dec4a4",
+   "pin:0d85822a1a547b3aedeb321c1c5cdb27"
   ]
  },
  "used_pinterest_ids": [
@@ -909,6 +923,18 @@
   "pin:7efbb0a362e5069fa2115cd3a4b7ee16",
   "pin:d3a26090d25dcef3f887392c23c3ff36",
   "pin:5d83427dda36936a33ceb5c65e38ca3d",
-  "pin:aab77c9f45e4a9dfa87ff4c662e80cee"
+  "pin:aab77c9f45e4a9dfa87ff4c662e80cee",
+  "pin:e141bc6930366a37d149665c49461e15",
+  "pin:cdb657c8cb95529897858e217519703f",
+  "pin:7b20edadb7d785fb1f1d3a331d26c34f",
+  "pin:79f80d5578a012e8ebf7c7b09312ef5c",
+  "pin:242dcd482324521065995d2ace9a6826",
+  "pin:81d1f348a7e13df9006de12dda74f7ee",
+  "pin:41853fc11917df8e98bc3a515359a9fb",
+  "pin:2e07df1599865bce10b5e3cb9ae3ac50",
+  "pin:e4ef59ef57c95913343b5ac397fbbe3a",
+  "pin:86e4ea38fc2e6da0c3efc889b1b99ed9",
+  "pin:1090c733765c5a9ddfa44110e5dec4a4",
+  "pin:0d85822a1a547b3aedeb321c1c5cdb27"
  ]
 }
