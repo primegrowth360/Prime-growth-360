@@ -171,8 +171,7 @@ def captions(cv, t):
 SEG = [
     (0.0, 2.27, "S", dict(z=1.0, z2=1.08)),           # hook: Knee Pain की वजह से
     (2.27, 4.06, "B", dict(id="e141bc")),             # Stairs चढ़ना -> legs climbing stairs
-    (4.06, 6.99, "B", dict(id="cdb657")),             # उठना बैठना / daily routine -> man sitting, holding knee
-    (6.99, 8.14, "S", dict(z=1.05, z2=1.12)),         # या Daily Routine Life के
+    (4.06, 8.14, "B", dict(id="cdb657")),             # उठना बैठना / या Daily Routine Life के -> man sitting, holding knee
     (8.14, 11.19, "B", dict(id="7b20ed")),            # काम करने में दिक्कत / problem -> woman in pain
     (11.19, 12.06, "S", dict(z=1.1, z2=1.15)),        # तो हो सकता है यह
     (12.06, 14.22, "B", dict(id="79f80d")),           # Arthritis की शुरुआत / Joint Pain -> 3D knee joint
