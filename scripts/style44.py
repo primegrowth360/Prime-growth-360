@@ -161,27 +161,40 @@ def captions(cv, t):
 # ---------------- timeline (source seconds) ----------------
 # S = speaker (z: punch-in factor), B = B-roll cut-in matched to the words in brackets
 SEG = [
-    (0.0, 4.67, "S", dict(z=1.0, z2=1.08)),          # hook: યાર આ કપડાં ધોવાની કડાકૂટ
-    (4.67, 7.6, "B", dict(id="c536ec")),             # ત્રાસ કરી મૂક્યો છે -> woman washing clothes by hand
-    (7.6, 11.43, "S", dict(z=1.0, z2=1.06)),         # કામવાળી આવતી નથી, વોશિંગ મશીન લેવું છે
-    (11.43, 15.0, "B", dict(id="d686c4")),           # લઈને બેઠો છું -> pile of laundry
-    (15.0, 20.75, "S", dict(z=1.0, z2=1.06)),        # એ મોટા શું કરે છે, બોલ ને યાર
-    (20.75, 24.2, "B", dict(id="ba9143")),           # રોજ કપડાં ધોવાનો કકળાટ -> stressed man
-    (24.2, 28.82, "S", dict(z=1.0, z2=1.08)),        # તો લઈ લે ને યાર, શું લઉં
-    (28.82, 31.1, "B", dict(id="b48032")),           # ઘરમાં પાણીનું પ્રેશર નથી -> tap water
-    (31.1, 34.1, "S", dict(z=1.0, z2=1.04)),         # મશીન લેવું છે પણ ઓટોમેટિક
-    (34.1, 36.3, "S", dict(z=1.12, z2=1.14)),        # ઓટોમેટિકમાં પ્રેશર જોઈએ (punch-in)
-    (36.3, 39.2, "S", dict(z=1.0, z2=1.04)),         # સેમસંગનું જો, આવ તો આ
-    (39.2, 44.9, "S", dict(z=1.1, z2=1.14)),         # પણ અહીંયા પ્રેશર નથી, ચાલ મારી સાથે
-    (44.9, 49.1, "S", dict(z=1.0, z2=1.03)),         # ચાલ -> walk into the store
-    (49.1, 54.99, "O", dict(m="pill", txt="SAMSUNG", z=1.0, z2=1.08)),   # આ સેમસંગનું એવું મશીન છે
-    (54.99, 58.5, "S", dict(z=1.12, z2=1.14)),       # ડોલથી પણ ચાલે (punch-in)
-    (58.5, 63.1, "O", dict(m="pill", txt="પાણીનું પ્રેશર નથી?", z=1.0, z2=1.06)),
-    (63.1, 67.8, "S", dict(z=1.06, z2=1.14)),        # સેમસંગનું નવું વોશિંગ મશીન
-    (67.8, 69.2, "S", dict(z=1.0, z2=1.02)),         # સેમી-ઓટોમેટિકની જેમ
-    (69.2, 72.3, "B", dict(id="d5c7e7")),            # ફટાફટ કપડાં ધોવાય -> folded clean clothes
-    (72.3, 77.4, "S", dict(z=1.0, z2=1.06)),         # આજે જ વોશિંગ મશીન લઈ જાઓ
-    (77.4, 87.5, "S", dict(z=1.0, z2=1.0)),          # store's own AS Electronics card (79.5-86): no zoom, no captions over it
+    (0.0, 3.9, "S", dict(z=1.0, z2=1.08)),            # hook: યાર આ કપડાં ધોવાની
+    (3.9, 5.21, "B", dict(id="m20241")),             # મગજમારી -> clothes soaking under water
+    (5.21, 7.6, "B", dict(id="c536ec")),             # કકળાટ કરી મૂક્યો છે -> woman washing clothes by hand
+    (7.6, 8.64, "S", dict(z=1.06, z2=1.1)),          # કામવાળી આવતી નથી
+    (8.64, 11.43, "B", dict(id="m45121")),           # ને વોશિંગ મશીન લઉં -> washing machine drum spinning
+    (11.43, 15.0, "B", dict(id="d686c4")),           # (sigh) -> pile of laundry
+    (15.0, 17.04, "S", dict(z=1.0, z2=1.04)),        # એ મોટા, શું છે?
+    (17.04, 18.64, "S", dict(z=1.12, z2=1.14)),      # બોલ ને યાર (punch-in)
+    (18.64, 20.8, "B", dict(id="ba9143")),           # (complaint) -> stressed man
+    (20.8, 22.64, "S", dict(z=1.0, z2=1.04)),        # તો તું શાને કપડાં ધોવે?
+    (22.64, 24.27, "S", dict(z=1.12, z2=1.14)),      # (punch-in)
+    (24.27, 26.29, "B", dict(id="m5647")),           # પણ શું કરું યાર -> confused man scratching head
+    (26.29, 28.82, "S", dict(z=1.0, z2=1.06)),
+    (28.82, 31.21, "B", dict(id="m22521")),          # પ્રેશર નથી યાર, મારા ઘરમાં -> weak tap
+    (31.21, 32.58, "B", dict(id="m48846")),          # વોશિંગ મશીન -> man loading a top-load machine
+    (32.58, 34.18, "S", dict(z=1.0, z2=1.04)),       # તો લેવું છે
+    (34.18, 36.3, "B", dict(id="m10344")),           # ઓટોમેટિકમાં પ્રેશર નથી -> thin water stream into machine
+    (36.3, 37.99, "S", dict(z=1.0, z2=1.04)),        # સેમસંગનું જો
+    (37.99, 39.26, "S", dict(z=1.12, z2=1.14)),      # આવ તો આ (punch-in)
+    (39.26, 41.42, "B", dict(id="b48032")),          # પણ અહીંયા પ્રેશર નથી -> tap
+    (41.42, 44.94, "S", dict(z=1.0, z2=1.03)),       # walk
+    (44.94, 49.23, "S", dict(z=1.0, z2=1.03)),       # ચાલ -> into the store
+    (49.23, 51.69, "O", dict(m="pill", txt="SAMSUNG", z=1.0, z2=1.06)),   # આ સેમસંગનું એવું મશીન છે કે
+    (51.69, 53.02, "B", dict(id="m45203")),          # પ્રેશર નહીં હોય તો -> drum with laundry
+    (53.02, 55.03, "S", dict(z=1.1, z2=1.14)),       # પણ ચાલશે (punch-in)
+    (55.03, 56.42, "B", dict(id="m21031")),          # તમે પાણી નાખો -> pouring water
+    (56.42, 58.55, "S", dict(z=1.0, z2=1.04)),       # અરે બાલ્ટીથી પણ
+    (58.55, 63.18, "O", dict(m="pill", txt="પાણીનું પ્રેશર નથી?", z=1.0, z2=1.06)),
+    (63.18, 66.22, "S", dict(z=1.06, z2=1.12)),      # સેમસંગનું નવું વોશિંગ મશીન
+    (66.22, 70.04, "S", dict(z=1.0, z2=1.04)),       # આવી ગયું છે, સેમી-ઓટોમેટિકની જેમ
+    (70.04, 72.32, "B", dict(id="d5c7e7")),          # તમારા કપડાં ધોવાઈ જશે -> folded clean clothes
+    (72.32, 75.8, "S", dict(z=1.0, z2=1.06)),
+    (75.8, 77.45, "S", dict(z=1.1, z2=1.12)),
+    (77.45, 87.5, "S", dict(z=1.0, z2=1.0)),          # store's own AS Electronics card (79.5-86): no zoom, no captions over it
 ]
 # start every cut on the caption change closest to it, so picture and text change together
 _CST = [c[3] for c in CAPS]
@@ -362,7 +375,7 @@ def render(t):
         if qh > 0.05:
             im = line_img(_tok("SAMSUNG"), 88); [blit(cv, im[L], W / 2, 175 + up, qh * min(1, 500 / im[0].shape[1]), qh) for L in (0, 1)]
             im = line_img(_tok("*કપડાં ધોવાની*"), 130); [blit(cv, im[L], W / 2, 320 + up, (1.12 - 0.12 * qh) * min(1, 1000 / im[0].shape[1]), qh) for L in (0, 1)]
-            im = line_img(_tok("*કડાકૂટ*?"), 130); [blit(cv, im[L], W / 2, 460 + up, (1.12 - 0.12 * qh) * min(1, 1000 / im[0].shape[1]), qh) for L in (0, 1)]
+            im = line_img(_tok("*મગજમારી*?"), 130); [blit(cv, im[L], W / 2, 460 + up, (1.12 - 0.12 * qh) * min(1, 1000 / im[0].shape[1]), qh) for L in (0, 1)]
     captions(cv, t)
     return cv
 

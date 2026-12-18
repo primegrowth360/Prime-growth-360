@@ -90,7 +90,7 @@ BANK=[("whoosh",lambda j: s_whoosh(400+60*j),-26,-.22),("pop",lambda j: s_pop(70
       ("click",lambda j: s_click(2200+90*j),-26,0),("bell",lambda j: s_bell(1046+50*j),-31,0),("riser",lambda j: s_riser(.45),-30,-.45),
       ("pluck",lambda j: s_pluck(523+30*j),-29,0),("typing",lambda j: s_typing(),-27,0),("notif",lambda j: s_notif(988+40*j),-29,0)]
 # pick a fitting sound for some topics, cycle through the rest
-TOPIC={"c536ec":"swish","d686c4":"whoosh","ba9143":"softhit","b48032":"shimmer","d5c7e7":"pop"}
+TOPIC={"c536ec":"swish","d686c4":"whoosh","ba9143":"softhit","b48032":"shimmer","d5c7e7":"pop","m20241":"whoosh","m45121":"swish","m5647":"pluck","m22521":"tick","m48846":"click","m10344":"shimmer","m45203":"whoosh","m21031":"bell"}
 sfx=np.zeros(N); log=[]; cyc=0; uses={}
 for a,b,kind,p,_,_ in SEG[1:]:
     name=TOPIC.get(str(p.get("id","")))
