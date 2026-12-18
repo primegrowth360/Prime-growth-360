@@ -840,6 +840,17 @@
    "pin:86e4ea38fc2e6da0c3efc889b1b99ed9",
    "pin:1090c733765c5a9ddfa44110e5dec4a4",
    "pin:0d85822a1a547b3aedeb321c1c5cdb27"
+  ],
+  "knee_tens_jamnagar_reel": [
+   "pin:982492e0cb2a9faf0a659f9a639e6af6",
+   "pin:918bedcf156567c865ba98da288ae214",
+   "pin:bd9c7850510e096f4695e4685e69aae0",
+   "pin:fef1429f84773839aeafd49894157203",
+   "pin:b12fcd9c2c33d4fe0a2d9af757ed9f80",
+   "pin:7d944b1679bc7d439527bebb839be313",
+   "pin:2476fcb48190469b16a6418a2f4c930f",
+   "pin:083b7e3b5c0f06fe275ac9028be31ef3",
+   "pin:01a4b9e03fcfdb4cf6f5f45e01141072"
   ]
  },
  "used_pinterest_ids": [
@@ -935,6 +946,15 @@
   "pin:e4ef59ef57c95913343b5ac397fbbe3a",
   "pin:86e4ea38fc2e6da0c3efc889b1b99ed9",
   "pin:1090c733765c5a9ddfa44110e5dec4a4",
-  "pin:0d85822a1a547b3aedeb321c1c5cdb27"
+  "pin:0d85822a1a547b3aedeb321c1c5cdb27",
+  "pin:b12fcd9c2c33d4fe0a2d9af757ed9f80",
+  "pin:083b7e3b5c0f06fe275ac9028be31ef3",
+  "pin:bd9c7850510e096f4695e4685e69aae0",
+  "pin:fef1429f84773839aeafd49894157203",
+  "pin:918bedcf156567c865ba98da288ae214",
+  "pin:01a4b9e03fcfdb4cf6f5f45e01141072",
+  "pin:2476fcb48190469b16a6418a2f4c930f",
+  "pin:7d944b1679bc7d439527bebb839be313",
+  "pin:982492e0cb2a9faf0a659f9a639e6af6"
  ]
 }
